@@ -4,6 +4,8 @@ from folium.plugins import TimestampedGeoJson
 from streamlit_folium import st_folium
 import gpxpy
 from datetime import datetime
+from PIL import Image
+import numpy as np
 
 st.set_page_config(page_title="Suivi GPS - Fromentine", layout="wide")
 st.title("Suivi de traces GPS - La Barre-de-Monts")
@@ -28,14 +30,23 @@ pas_echantillonnage = st.sidebar.slider(
 
 opacite = st.sidebar.slider("Opacité de la carte", 0.0, 1.0, 1.0, 0.05)
 
-# Menu dépliable pour garder les réglages de calage sous la main sans encombrer l'écran
+# Menu dépliable pour le calage et la rotation
 with st.sidebar.expander("Réglages de calage de la carte"):
+    angle = st.slider("Rotation (degrés)", -30.0, 30.0, 0.0, 0.5)
     lat_sud = st.number_input("Latitude Sud (bas)", value=46.87400, format="%.5f", step=0.0005)
     lat_nord = st.number_input("Latitude Nord (haut)", value=46.89500, format="%.5f", step=0.0005)
     lon_ouest = st.number_input("Longitude Ouest (gauche)", value=-2.15800, format="%.5f", step=0.0005)
     lon_est = st.number_input("Longitude Est (droite)", value=-2.11900, format="%.5f", step=0.0005)
 
-# --- 2. CRÉATION DE LA CARTE ---
+# --- 2. CHARGEMENT ET ROTATION DE LA CARTE ---
+@st.cache_data
+def charger_carte_tournee(chemin_image, degres):
+    img = Image.open(chemin_image).convert("RGBA")
+    img_rot = img.rotate(degres, expand=True, resample=Image.BICUBIC)
+    return np.array(img_rot)
+
+image_carte = charger_carte_tournee("Carte.jpeg", angle)
+
 centre_lat = (lat_sud + lat_nord) / 2
 centre_lon = (lon_ouest + lon_est) / 2
 
@@ -43,7 +54,7 @@ m = folium.Map(location=[centre_lat, centre_lon], zoom_start=15, tiles="OpenStre
 
 folium.raster_layers.ImageOverlay(
     name="Carte Orientation",
-    image="Carte.jpeg",
+    image=image_carte,
     bounds=[[lat_sud, lon_ouest], [lat_nord, lon_est]],
     opacity=opacite,
     interactive=False,
@@ -53,7 +64,7 @@ folium.raster_layers.ImageOverlay(
 # --- 3. LECTURE DES GPX ET ANIMATION ---
 couleurs_defaut = ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#42d4f4", "#f032e6"]
 features_animation = []
-date_ref = datetime(2000, 1, 1, 0, 0, 0)  # Référence fictive pour le mode 00:00:00
+date_ref = datetime(2000, 1, 1, 0, 0, 0)
 
 if fichiers_gpx:
     st.sidebar.divider()
@@ -66,7 +77,7 @@ if fichiers_gpx:
 
         gpx = gpxpy.parse(fichier)
         points_trace = []
-        t0 = None  # Heure de départ de ce coureur
+        t0 = None
 
         for track in gpx.tracks:
             for segment in track.segments:
@@ -78,7 +89,6 @@ if fichiers_gpx:
                 for pt in segment.points[::pas_echantillonnage]:
                     if pt.time:
                         if depart_en_masse and t0 is not None:
-                            # On calcule le temps écoulé depuis le départ du coureur
                             temps_affiche = (date_ref + (pt.time - t0)).isoformat()
                         else:
                             temps_affiche = pt.time.isoformat()
