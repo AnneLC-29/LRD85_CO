@@ -7,18 +7,37 @@ from datetime import datetime
 from PIL import Image
 import numpy as np
 import math
+import glob
+import os
 
 st.set_page_config(page_title="Suivi GPS - Fromentine", layout="wide")
 st.title("Suivi de traces GPS - La Barre-de-Monts")
 
-# --- 1. BARRE LATÉRALE : IMPORT ET OPTIONS ---
+# --- 1. BARRE LATÉRALE : TRACES DU CLUB ET OPTIONS ---
 st.sidebar.header("1. Traces GPX")
-fichiers_gpx = st.sidebar.file_uploader(
-    "Importer un ou plusieurs fichiers .gpx",
+
+# Détection automatique des fichiers .gpx déposés sur GitHub (à la racine ou dans un dossier "traces/")
+fichiers_locaux = sorted(glob.glob("*.gpx") + glob.glob("traces/*.gpx"))
+
+traces_a_charger = []
+
+if fichiers_locaux:
+    st.sidebar.subheader("Équipes intégrées")
+    for chemin in fichiers_locaux:
+        nom = os.path.basename(chemin).replace(".gpx", "")
+        if st.sidebar.checkbox(nom, value=True, key=f"chk_{chemin}"):
+            traces_a_charger.append(("local", nom, chemin))
+
+fichiers_upload = st.sidebar.file_uploader(
+    "Ajouter d'autres fichiers .gpx (optionnel)",
     type=["gpx"],
     accept_multiple_files=True,
 )
+if fichiers_upload:
+    for f in fichiers_upload:
+        traces_a_charger.append(("upload", f.name.replace(".gpx", ""), f))
 
+st.sidebar.divider()
 depart_en_masse = st.sidebar.checkbox(
     "Simuler un départ en masse (00:00:00)",
     value=True,
@@ -26,18 +45,18 @@ depart_en_masse = st.sidebar.checkbox(
 )
 
 pas_echantillonnage = st.sidebar.slider(
-    "Fluidité du replay (1 point tous les N points)", 1, 20, 5
+    "Fluidité du replay (1 point tous les N points)", 1, 20, 10
 )
 
 opacite = st.sidebar.slider("Opacité de la carte", 0.0, 1.0, 1.0, 0.05)
 
-# --- RÉGLAGES DE CALAGE ---
+# --- RÉGLAGES DE CALAGE FIGÉS PAR DÉFAUT ---
 with st.sidebar.expander("Réglages de calage (Taille / Position / Rotation)", expanded=False):
-    largeur_metres = st.slider("Taille / Échelle (largeur en m)", 1500, 4500, 2950, 10)
-    etirement_v = st.slider("Étirement vertical (%)", 90.0, 110.0, 100.0, 0.5)
-    angle = st.slider("Rotation (degrés)", -20.0, 20.0, 0.0, 0.5)
-    decalage_ns = st.slider("Déplacer Nord / Sud (m)", -1000, 1000, 0, 5)
-    decalage_eo = st.slider("Déplacer Est / Ouest (m)", -1000, 1000, 0, 5)
+    largeur_metres = st.slider("Taille / Échelle (largeur en m)", 1500, 4500, 3180, 10)
+    etirement_v = st.slider("Étirement vertical (%)", 90.0, 110.0, 98.50, 0.5)
+    angle = st.slider("Rotation (degrés)", -20.0, 20.0, 2.50, 0.5)
+    decalage_ns = st.slider("Déplacer Nord / Sud (m)", -1000, 1000, 55, 5)
+    decalage_eo = st.slider("Déplacer Est / Ouest (m)", -1000, 1000, 35, 5)
 
 # --- 2. CHARGEMENT, ROTATION ET CALCUL DES PROPORTIONS ---
 @st.cache_data
@@ -50,18 +69,15 @@ image_carte = charger_carte_tournee("Carte.jpeg", angle)
 hauteur_px, largeur_px = image_carte.shape[:2]
 ratio_image = hauteur_px / largeur_px
 
-# Point de référence fixe (centre de Fromentine)
 ref_lat = 46.88450
 ref_lon = -2.13850
 
-# Conversion mètres -> degrés (en respectant la latitude de Fromentine)
 m_par_deg_lat = 111320.0
 m_par_deg_lon = 111320.0 * math.cos(math.radians(ref_lat))
 
 centre_lat = ref_lat + (decalage_ns / m_par_deg_lat)
 centre_lon = ref_lon + (decalage_eo / m_par_deg_lon)
 
-# Calcul de la hauteur avec prise en compte de l'étirement vertical
 hauteur_metres = largeur_metres * ratio_image * (etirement_v / 100.0)
 
 demi_lat = (hauteur_metres / 2) / m_par_deg_lat
@@ -88,16 +104,20 @@ couleurs_defaut = ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#42d4
 features_animation = []
 date_ref = datetime(2000, 1, 1, 0, 0, 0)
 
-if fichiers_gpx:
+if traces_a_charger:
     st.sidebar.divider()
     st.sidebar.subheader("Couleurs des coureurs")
 
-    for idx, fichier in enumerate(fichiers_gpx):
-        nom_coureur = fichier.name.replace(".gpx", "")
+    for idx, (source_type, nom_coureur, source) in enumerate(traces_a_charger):
         couleur_init = couleurs_defaut[idx % len(couleurs_defaut)]
-        couleur = st.sidebar.color_picker(nom_coureur, couleur_init, key=f"color_{idx}")
+        couleur = st.sidebar.color_picker(nom_coureur, couleur_init, key=f"color_{idx}_{nom_coureur}")
 
-        gpx = gpxpy.parse(fichier)
+        if source_type == "local":
+            with open(source, "r", encoding="utf-8") as f:
+                gpx = gpxpy.parse(f)
+        else:
+            gpx = gpxpy.parse(source)
+
         points_trace = []
         t0 = None
 
