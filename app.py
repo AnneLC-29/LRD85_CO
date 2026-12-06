@@ -6,6 +6,7 @@ import gpxpy
 from datetime import datetime
 from PIL import Image
 import numpy as np
+import math
 
 st.set_page_config(page_title="Suivi GPS - Fromentine", layout="wide")
 st.title("Suivi de traces GPS - La Barre-de-Monts")
@@ -28,17 +29,16 @@ pas_echantillonnage = st.sidebar.slider(
     "Fluidité du replay (1 point tous les N points)", 1, 20, 5
 )
 
-opacite = st.sidebar.slider("Opacité de la carte", 0.0, 1.0, 1.0, 0.05)
+opacite = st.sidebar.slider("Opacité de la carte", 0.0, 1.0, 0.5, 0.05)
 
-# Menu dépliable pour le calage et la rotation
-with st.sidebar.expander("Réglages de calage de la carte"):
-    angle = st.slider("Rotation (degrés)", -30.0, 30.0, 0.0, 0.5)
-    lat_sud = st.number_input("Latitude Sud (bas)", value=46.87400, format="%.5f", step=0.0005)
-    lat_nord = st.number_input("Latitude Nord (haut)", value=46.89500, format="%.5f", step=0.0005)
-    lon_ouest = st.number_input("Longitude Ouest (gauche)", value=-2.15800, format="%.5f", step=0.0005)
-    lon_est = st.number_input("Longitude Est (droite)", value=-2.11900, format="%.5f", step=0.0005)
+# --- NOUVEAU SYSTÈME DE CALAGE INTUITIF ---
+with st.sidebar.expander("Réglages de calage (Taille / Position / Rotation)", expanded=True):
+    largeur_metres = st.slider("Taille / Échelle (largeur en m)", 1500, 4500, 2950, 10)
+    angle = st.slider("Rotation (degrés)", -20.0, 20.0, 0.0, 0.5)
+    decalage_ns = st.slider("Déplacer Nord / Sud (m)", -1000, 1000, 0, 5)
+    decalage_eo = st.slider("Déplacer Est / Ouest (m)", -1000, 1000, 0, 5)
 
-# --- 2. CHARGEMENT ET ROTATION DE LA CARTE ---
+# --- 2. CHARGEMENT, ROTATION ET CALCUL DES PROPORTIONS ---
 @st.cache_data
 def charger_carte_tournee(chemin_image, degres):
     img = Image.open(chemin_image).convert("RGBA")
@@ -46,16 +46,37 @@ def charger_carte_tournee(chemin_image, degres):
     return np.array(img_rot)
 
 image_carte = charger_carte_tournee("Carte.jpeg", angle)
+hauteur_px, largeur_px = image_carte.shape[:2]
+ratio_image = hauteur_px / largeur_px
 
-centre_lat = (lat_sud + lat_nord) / 2
-centre_lon = (lon_ouest + lon_est) / 2
+# Point de référence fixe (centre de Fromentine)
+ref_lat = 46.88450
+ref_lon = -2.13850
+
+# Conversion mètres -> degrés (en respectant la latitude de Fromentine)
+m_par_deg_lat = 111320.0
+m_par_deg_lon = 111320.0 * math.cos(math.radians(ref_lat))
+
+centre_lat = ref_lat + (decalage_ns / m_par_deg_lat)
+centre_lon = ref_lon + (decalage_eo / m_par_deg_lon)
+
+# Calcul automatique de la hauteur pour ne JAMAIS déformer la carte
+hauteur_metres = largeur_metres * ratio_image
+
+demi_lat = (hauteur_metres / 2) / m_par_deg_lat
+demi_lon = (largeur_metres / 2) / m_par_deg_lon
+
+bounds = [
+    [centre_lat - demi_lat, centre_lon - demi_lon],
+    [centre_lat + demi_lat, centre_lon + demi_lon],
+]
 
 m = folium.Map(location=[centre_lat, centre_lon], zoom_start=15, tiles="OpenStreetMap")
 
 folium.raster_layers.ImageOverlay(
     name="Carte Orientation",
     image=image_carte,
-    bounds=[[lat_sud, lon_ouest], [lat_nord, lon_est]],
+    bounds=bounds,
     opacity=opacite,
     interactive=False,
     zindex=1,
