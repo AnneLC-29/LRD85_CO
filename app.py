@@ -29,11 +29,12 @@ pas_echantillonnage = st.sidebar.slider(
     "Fluidité du replay (1 point tous les N points)", 1, 20, 5
 )
 
-opacite = st.sidebar.slider("Opacité de la carte", 0.0, 1.0, 0.5, 0.05)
+opacite = st.sidebar.slider("Opacité de la carte", 0.0, 1.0, 1.0, 0.05)
 
-# --- NOUVEAU SYSTÈME DE CALAGE INTUITIF ---
-with st.sidebar.expander("Réglages de calage (Taille / Position / Rotation)", expanded=True):
+# --- RÉGLAGES DE CALAGE ---
+with st.sidebar.expander("Réglages de calage (Taille / Position / Rotation)", expanded=False):
     largeur_metres = st.slider("Taille / Échelle (largeur en m)", 1500, 4500, 2950, 10)
+    etirement_v = st.slider("Étirement vertical (%)", 90.0, 110.0, 100.0, 0.5)
     angle = st.slider("Rotation (degrés)", -20.0, 20.0, 0.0, 0.5)
     decalage_ns = st.slider("Déplacer Nord / Sud (m)", -1000, 1000, 0, 5)
     decalage_eo = st.slider("Déplacer Est / Ouest (m)", -1000, 1000, 0, 5)
@@ -60,8 +61,8 @@ m_par_deg_lon = 111320.0 * math.cos(math.radians(ref_lat))
 centre_lat = ref_lat + (decalage_ns / m_par_deg_lat)
 centre_lon = ref_lon + (decalage_eo / m_par_deg_lon)
 
-# Calcul automatique de la hauteur pour ne JAMAIS déformer la carte
-hauteur_metres = largeur_metres * ratio_image
+# Calcul de la hauteur avec prise en compte de l'étirement vertical
+hauteur_metres = largeur_metres * ratio_image * (etirement_v / 100.0)
 
 demi_lat = (hauteur_metres / 2) / m_par_deg_lat
 demi_lon = (largeur_metres / 2) / m_par_deg_lon
