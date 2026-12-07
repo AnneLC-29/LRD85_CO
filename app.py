@@ -100,12 +100,26 @@ def formater_duree(secondes):
         return f"{h}h{m:02d}m{s:02d}s"
     return f"{m}m{s:02d}s"
 
+def formater_ecoule(secondes):
+    secondes = max(0, int(round(secondes)))
+    h = secondes // 3600
+    m = (secondes % 3600) // 60
+    return f"+{h:02d}h{m:02d}m"
+
 def analyser_temps_statique(gpx, vitesse_max_kmh=1.5, duree_min_arret_s=30):
     """
     Calcule le temps passé quasi immobile et retourne :
     - total_statique_s : cumul des arrêts >= duree_min_arret_s
-    - pauses : liste des principaux arrêts triés par durée décroissante
+    - pauses : liste de (duree_s, secondes_depuis_debut) triée par durée décroissante
     """
+    t_debut_trace = None
+    for track in gpx.tracks:
+        for segment in track.segments:
+            for pt in segment.points:
+                if pt.time is not None:
+                    if t_debut_trace is None or pt.time < t_debut_trace:
+                        t_debut_trace = pt.time
+
     total_statique_s = 0.0
     pauses = []
 
@@ -120,9 +134,10 @@ def analyser_temps_statique(gpx, vitesse_max_kmh=1.5, duree_min_arret_s=30):
                 p_curr = pts[i]
                 dt = (p_curr.time - p_prev.time).total_seconds()
                 if dt <= 0 or dt > 300:
-                    if arret_duree >= duree_min_arret_s:
+                    if arret_duree >= duree_min_arret_s and arret_debut is not None and t_debut_trace is not None:
                         total_statique_s += arret_duree
-                        pauses.append((arret_duree, arret_debut))
+                        ecoule_s = max(0.0, (arret_debut - t_debut_trace).total_seconds())
+                        pauses.append((arret_duree, ecoule_s))
                     arret_debut = None
                     arret_duree = 0.0
                     continue
@@ -135,15 +150,17 @@ def analyser_temps_statique(gpx, vitesse_max_kmh=1.5, duree_min_arret_s=30):
                         arret_debut = p_prev.time
                     arret_duree += dt
                 else:
-                    if arret_duree >= duree_min_arret_s:
+                    if arret_duree >= duree_min_arret_s and arret_debut is not None and t_debut_trace is not None:
                         total_statique_s += arret_duree
-                        pauses.append((arret_duree, arret_debut))
+                        ecoule_s = max(0.0, (arret_debut - t_debut_trace).total_seconds())
+                        pauses.append((arret_duree, ecoule_s))
                     arret_debut = None
                     arret_duree = 0.0
 
-            if arret_duree >= duree_min_arret_s:
+            if arret_duree >= duree_min_arret_s and arret_debut is not None and t_debut_trace is not None:
                 total_statique_s += arret_duree
-                pauses.append((arret_duree, arret_debut))
+                ecoule_s = max(0.0, (arret_debut - t_debut_trace).total_seconds())
+                pauses.append((arret_duree, ecoule_s))
 
     pauses.sort(key=lambda x: x[0], reverse=True)
     return total_statique_s, pauses
@@ -361,9 +378,8 @@ with col_droite:
             statique_txt = formater_duree(info_gpx["statique_s"])
             top_pauses = info_gpx["pauses"][:3]
             pauses_txt = ", ".join(
-                f"{formater_duree(dur)} ({dt_p.strftime('%H:%M')})"
-                for dur, dt_p in top_pauses
-                if dt_p
+                f"{formater_duree(dur)} @ {formater_ecoule(ecoule_s)}"
+                for dur, ecoule_s in top_pauses
             )
         else:
             ratio_bal_km = "—"
@@ -381,7 +397,10 @@ with col_droite:
                 st.caption(f"{dist_txt} · **{ratio_bal_km}**")
             st.caption(b["detail"])
             if info_gpx:
-                st.caption(f"Temps statique : **{statique_txt}**" + (f" · Gros arrêts : {pauses_txt}" if pauses_txt else ""))
+                st.caption(
+                    f"Temps statique : **{statique_txt}**"
+                    + (f" · Arrêts : {pauses_txt}" if pauses_txt else "")
+                )
 
     noms_connus = {normaliser_nom(b["nom"]) for b in BINOMES_INFO}
     autres_traces = [
