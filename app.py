@@ -190,17 +190,34 @@ def normaliser_nom(texte):
         t = t.replace(k, v)
     return re.sub(r"[^a-z0-9]", "", t)
 
-def formater_ordre_balises(val):
+def eclater_balises(val):
     if val is None or (isinstance(val, float) and math.isnan(val)):
-        return ""
+        return []
     texte = str(val).strip()
     if not texte:
-        return ""
-    if "→" in texte or "->" in texte:
-        morceaux = [m.strip() for m in re.split(r"\s*(?:→|->)\s*", texte) if m.strip()]
-        return " → ".join(morceaux)
-    morceaux = [m.strip() for m in re.split(r"[,;/|\s]+", texte) if m.strip()]
+        return []
+    return [m.strip() for m in re.split(r"\s*(?:→|->|[,;/|])\s*|\s+", texte) if m.strip()]
+
+def formater_ordre_balises(val):
+    morceaux = eclater_balises(val)
     return " → ".join(morceaux)
+
+def construire_tableau_balises(liste_binomes):
+    sequences = {b["nom"]: eclater_balises(b.get("ordre_balises", "")) for b in liste_binomes}
+    max_len = max((len(seq) for seq in sequences.values()), default=0)
+    if max_len == 0:
+        return None
+
+    lignes = []
+    for b in liste_binomes:
+        seq = sequences[b["nom"]]
+        ligne = {"Binôme": b["nom"], "Nb": len(seq)}
+        for i in range(max_len):
+            ligne[f"#{i + 1}"] = seq[i] if i < len(seq) else ""
+        lignes.append(ligne)
+
+    df = pd.DataFrame(lignes)
+    return df.set_index("Binôme")
 
 def charger_donnees_binomes(manche_id, fichier_upload=None):
     if manche_id == "m1":
@@ -208,7 +225,6 @@ def charger_donnees_binomes(manche_id, fichier_upload=None):
     elif manche_id == "m2":
         base = [dict(b) for b in BINOMES_M2_DEFAUT]
     else:
-        # Manches suivantes laissées à blanc par défaut
         base = []
 
     source_df = None
@@ -726,16 +742,14 @@ def rendu_onglet_manche(manche):
         st_folium(m, width=None, height=660, returned_objects=[], key=f"map_{m_id}")
 
         with st.container(border=True):
-            st.subheader("Ordre des balises prises par binôme")
-            if binomes_info:
-                for b in binomes_info:
-                    ordre = b.get("ordre_balises", "")
-                    if ordre:
-                        st.markdown(f"**{b['nom']}** : {ordre}")
-                    else:
-                        st.markdown(f"**{b['nom']}** : *ordre des balises non renseigné*")
+            st.subheader("Enchaînement des balises par binôme")
+            df_balises = construire_tableau_balises(binomes_info)
+            if df_balises is not None:
+                st.dataframe(df_balises, use_container_width=True)
+            elif binomes_info:
+                st.caption("Aucune séquence de balises renseignée pour cette manche.")
             else:
-                st.caption("Aucun binôme renseigné pour cette manche.")
+                st.caption("Manche laissée à blanc : importez un fichier CSV/XLSX ou des traces GPX.")
 
     with col_droite:
         st.subheader("Classement & Ratios")
