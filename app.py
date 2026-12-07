@@ -6,16 +6,25 @@ import gpxpy
 from datetime import datetime
 from PIL import Image
 import numpy as np
+import pandas as pd
 import math
 import glob
 import os
 import re
 
-st.set_page_config(page_title="Suivi GPS - Fromentine", layout="wide")
-st.title("Suivi de traces GPS - La Barre-de-Monts")
+st.set_page_config(page_title="Challenge Vendée Orientation — 6 Manches", layout="wide")
+st.title("Suivi GPS & Débriefing — Challenge Vendée Orientation")
 
-# --- DONNÉES DES 7 BINÔMES ---
-BINOMES_INFO = [
+MANCHES = [
+    {"id": "m1", "label": "Manche 1 · 18 Oct. (RAID LANDES)", "lieu": "CVO #1 by RAID LANDES"},
+    {"id": "m2", "label": "Manche 2 · 06 Déc. (CAP À L'OUEST)", "lieu": "La Barre-de-Monts / Fromentine — CVO #2 by CAP A L'OUEST"},
+    {"id": "m3", "label": "Manche 3 · 17 Janv. (RVP)", "lieu": "CVO #3 by RVP"},
+    {"id": "m4", "label": "Manche 4 · 31 Janv. (RAID'YON)", "lieu": "CVO #4 by RAID'YON"},
+    {"id": "m5", "label": "Manche 5 · 14 Févr. (RAIDS DINGUES 85)", "lieu": "CVO #5 by LES RAIDS DINGUES 85"},
+    {"id": "m6", "label": "Manche 6 · 07 Mars (CHANTONNAY RAID)", "lieu": "CVO #6 by CHANTONNAY RAID"},
+]
+
+BINOMES_M2_DEFAUT = [
     {
         "nom": "Axelle & Mathieu",
         "score": "980 pts",
@@ -23,6 +32,12 @@ BINOMES_INFO = [
         "classement": "29ème / 211 — 3ème mixte / 49",
         "detail": "40 balises + 2×30 pts + 2×40 pts + 2 liaisons",
         "balises_ok": 44,
+        "ordre_balises": (
+            "6 → 9 → 12 → 14 → 20 → 18 → 16 → 24 → 22 → 44 → 26 → 28 → 30 → "
+            "1 → 2 → 4 → 34 → 3 → 32 → 36 → 41 → 40 → 38 → 39 → 37 → 35 → "
+            "33 → 31 → 27 → 29 → 25 → 23 → 21 → 5 → 42 → 13 → 43 → 10 → 7 → "
+            "15 → 17 → 19 → 11 → 8"
+        ),
     },
     {
         "nom": "Simon & Tony",
@@ -31,6 +46,12 @@ BINOMES_INFO = [
         "classement": "74ème / 211",
         "detail": "38 balises + 2×30 pts + 2×40 pts + 2 liaisons (−60 pts / 3' entamées)",
         "balises_ok": 42,
+        "ordre_balises": (
+            "6 → 9 → 12 → 14 → 20 → 18 → 16 → 22 → 24 → 44 → 26 → 28 → 30 → "
+            "1 → 2 → 4 → 34 → 3 → 32 → 36 → 41 → 40 → 38 → 39 → 37 → 35 → "
+            "33 → 31 → 27 → 29 → 25 → 23 → 21 → 5 → 42 → 13 → 43 → 10 → 7 → "
+            "15 → 11 → 8"
+        ),
     },
     {
         "nom": "François_Jean-François",
@@ -39,6 +60,11 @@ BINOMES_INFO = [
         "classement": "100ème / 211",
         "detail": "37/40 balises + 1×30 pts + 0×40 pts + 1 liaison",
         "balises_ok": 39,
+        "ordre_balises": (
+            "9 → 6 → 12 → 14 → 16 → 18 → 20 → 44 → 22 → 24 → 26 → 28 → 30 → "
+            "4 → 1 → 2 → 34 → 32 → 36 → 41 → 40 → 38 → 39 → 27 → 31 → 29 → "
+            "25 → 23 → 21 → 5 → 13 → 15 → 17 → 19 → 11 → 8 → 10 → 7"
+        ),
     },
     {
         "nom": "Raphaël & Rémy",
@@ -47,6 +73,11 @@ BINOMES_INFO = [
         "classement": "109ème / 211",
         "detail": "30 balises + 2×30 pts + 2×40 pts + 2 liaisons",
         "balises_ok": 34,
+        "ordre_balises": (
+            "12 → 14 → 20 → 18 → 16 → 24 → 22 → 44 → 26 → 28 → 30 → 1 → 2 → "
+            "4 → 34 → 32 → 3 → 36 → 41 → 40 → 38 → 39 → 37 → 35 → 31 → 27 → "
+            "25 → 29 → 23 → 19 → 17 → 15 → 11 → 8"
+        ),
     },
     {
         "nom": "Delphine & Christophe",
@@ -55,6 +86,11 @@ BINOMES_INFO = [
         "classement": "122ème / 211 — 20ème mixte / 49",
         "detail": "28/40 balises + 2×30 pts + 2×40 pts + 1 liaison",
         "balises_ok": 31,
+        "ordre_balises": (
+            "8 → 11 → 19 → 17 → 15 → 13 → 5 → 43 → 21 → 42 → 25 → 23 → 27 → "
+            "31 → 29 → 33 → 35 → 37 → 39 → 28 → 30 → 1 → 2 → 4 → 34 → 3 → "
+            "32 → 44 → 22 → 24 → 16 → 12"
+        ),
     },
     {
         "nom": "Anne & Céline",
@@ -63,6 +99,11 @@ BINOMES_INFO = [
         "classement": "156ème / 211 — 15ème féminine / 35",
         "detail": "27/40 balises + 2×30 pts + 1×40 pts + 1 liaison",
         "balises_ok": 31,
+        "ordre_balises": (
+            "6 → 9 → 12 → 14 → 16 → 24 → 22 → 44 → 26 → 28 → 30 → 1 → 2 → "
+            "4 → 34 → 3 → 32 → 36 → 41 → 40 → 41 → 39 → 31 → 27 → 29 → 25 → "
+            "21 → 5 → 13 → 43"
+        ),
     },
     {
         "nom": "Anne & Nadine",
@@ -71,6 +112,10 @@ BINOMES_INFO = [
         "classement": "186ème / 211 — 26ème féminine / 35",
         "detail": "24/40 balises + 0×30 pts + 1×40 pts + 0 liaison",
         "balises_ok": 25,
+        "ordre_balises": (
+            "11 → 19 → 17 → 15 → 13 → 21 → 5 → 42 → 25 → 23 → 27 → 31 → 29 → "
+            "33 → 35 → 37 → 39 → 18 → 20 → 44 → 26 → 22 → 24 → 16 → 12"
+        ),
     },
 ]
 
@@ -83,14 +128,123 @@ def normaliser_nom(texte):
         "ù": "u", "û": "u", "ü": "u",
         "ç": "c",
     }
-    t = texte.lower()
+    t = str(texte).lower()
     for k, v in replacements.items():
         t = t.replace(k, v)
     return re.sub(r"[^a-z0-9]", "", t)
 
-def trouver_info_binome(nom_trace):
+def formater_ordre_balises(val):
+    if val is None or (isinstance(val, float) and math.isnan(val)):
+        return ""
+    texte = str(val).strip()
+    if not texte:
+        return ""
+    if "→" in texte or "->" in texte:
+        morceaux = [m.strip() for m in re.split(r"\s*(?:→|->)\s*", texte) if m.strip()]
+        return " → ".join(morceaux)
+    morceaux = [m.strip() for m in re.split(r"[,;/|\s]+", texte) if m.strip()]
+    return " → ".join(morceaux)
+
+def charger_donnees_binomes(manche_id, fichier_upload=None):
+    base = [dict(b) for b in BINOMES_M2_DEFAUT] if manche_id == "m2" else [
+        {
+            "nom": b["nom"],
+            "score": "—",
+            "temps": "—",
+            "classement": "",
+            "detail": "",
+            "balises_ok": 0,
+            "ordre_balises": "",
+        }
+        for b in BINOMES_M2_DEFAUT
+    ]
+
+    source_df = None
+    if fichier_upload is not None:
+        nom_f = fichier_upload.name.lower()
+        if nom_f.endswith(".xlsx") or nom_f.endswith(".xls"):
+            source_df = pd.read_excel(fichier_upload)
+        else:
+            source_df = pd.read_csv(fichier_upload, sep=None, engine="python")
+    else:
+        candidats = [
+            f"balises_{manche_id}.csv",
+            f"resultats_{manche_id}.csv",
+            f"balises_{manche_id}.xlsx",
+        ]
+        if manche_id == "m2":
+            candidats += ["balises_binomes.csv", "resultats_binomes.csv", "balises_binomes.xlsx"]
+        for cand in candidats:
+            if os.path.exists(cand):
+                if cand.endswith(".xlsx"):
+                    source_df = pd.read_excel(cand)
+                else:
+                    source_df = pd.read_csv(cand, sep=None, engine="python")
+                break
+
+    if source_df is None or source_df.empty:
+        return base
+
+    cols_map = {normaliser_nom(c): c for c in source_df.columns}
+    col_nom = next((cols_map[k] for k in cols_map if k in ["binome", "equipe", "nom", "team"]), None)
+    col_ordre = next((cols_map[k] for k in cols_map if "ordre" in k or "parcours" in k or "enchainement" in k or k == "balises"), None)
+    col_score = next((cols_map[k] for k in cols_map if "score" in k or "pts" in k or "point" in k), None)
+    col_temps = next((cols_map[k] for k in cols_map if "temps" in k or "time" in k or "duree" in k), None)
+    col_class = next((cols_map[k] for k in cols_map if "class" in k or "rang" in k), None)
+    col_detail = next((cols_map[k] for k in cols_map if "detail" in k or "info" in k), None)
+    col_bal_ok = next((cols_map[k] for k in cols_map if "balisesok" in k or "nb" in k or "totalbal" in k), None)
+
+    par_cle = {normaliser_nom(b["nom"]): b for b in base}
+    if not col_nom:
+        return base
+
+    for _, row in source_df.iterrows():
+        nom_val = str(row.get(col_nom, "")).strip()
+        if not nom_val:
+            continue
+        cle = normaliser_nom(nom_val)
+        cible = par_cle.get(cle)
+        if not cible:
+            for k_b, b_obj in par_cle.items():
+                if k_b in cle or cle in k_b:
+                    cible = b_obj
+                    break
+        if not cible:
+            cible = {
+                "nom": nom_val,
+                "score": "",
+                "temps": "",
+                "classement": "",
+                "detail": "",
+                "balises_ok": 0,
+                "ordre_balises": "",
+            }
+            base.append(cible)
+            par_cle[cle] = cible
+
+        if col_score and pd.notna(row.get(col_score)):
+            cible["score"] = str(row[col_score]).strip()
+        if col_temps and pd.notna(row.get(col_temps)):
+            cible["temps"] = str(row[col_temps]).strip()
+        if col_class and pd.notna(row.get(col_class)):
+            cible["classement"] = str(row[col_class]).strip()
+        if col_detail and pd.notna(row.get(col_detail)):
+            cible["detail"] = str(row[col_detail]).strip()
+        if col_bal_ok and pd.notna(row.get(col_bal_ok)):
+            try:
+                cible["balises_ok"] = int(float(row[col_bal_ok]))
+            except ValueError:
+                pass
+        if col_ordre:
+            ordre_lu = formater_ordre_balises(row.get(col_ordre))
+            if ordre_lu:
+                cible["ordre_balises"] = ordre_lu
+
+    return base
+
+def trouver_info_binome(nom_trace, liste_binomes):
     cle_trace = normaliser_nom(nom_trace)
-    for b in BINOMES_INFO:
+    for b in liste_binomes:
         cle_b = normaliser_nom(b["nom"])
         if cle_trace == cle_b or cle_b in cle_trace or cle_trace in cle_b:
             return b
@@ -220,10 +374,10 @@ def analyser_temps_statique(gpx, vitesse_max_kmh=1.5, duree_min_arret_s=90):
     pauses.sort(key=lambda x: x["duree_s"], reverse=True)
     return total_statique_s, pauses
 
-def regrouper_zones_arret(stats_par_nom, rayon_m=35.0, duree_min_zone_s=90.0, max_zones=12):
+def regrouper_zones_arret(stats_par_nom, liste_binomes, rayon_m=35.0, duree_min_zone_s=90.0, max_zones=12):
     evenements = []
     for _, info in stats_par_nom.items():
-        binome = trouver_info_binome(info["nom"])
+        binome = trouver_info_binome(info["nom"], liste_binomes)
         libelle = binome["nom"] if binome else info["nom"]
         for p in info["pauses"]:
             if p["lat"] is not None and p["lon"] is not None and p["duree_s"] > duree_min_zone_s:
@@ -260,109 +414,129 @@ def regrouper_zones_arret(stats_par_nom, rayon_m=35.0, duree_min_zone_s=90.0, ma
     zones.sort(key=lambda z: z["total_s"], reverse=True)
     return zones[:max_zones]
 
-# --- 1. BARRE LATÉRALE : TRACES DU CLUB ET OPTIONS ---
-st.sidebar.header("1. Traces GPX")
-
-fichiers_locaux = sorted(glob.glob("*.gpx") + glob.glob("traces/*.gpx"))
-traces_a_charger = []
-
-if fichiers_locaux:
-    st.sidebar.subheader("Équipes intégrées")
-    for chemin in fichiers_locaux:
-        nom = os.path.basename(chemin).replace(".gpx", "")
-        if st.sidebar.checkbox(nom, value=True, key=f"chk_{chemin}"):
-            traces_a_charger.append(("local", nom, chemin))
-
-fichiers_upload = st.sidebar.file_uploader(
-    "Ajouter d'autres fichiers .gpx (optionnel)",
-    type=["gpx"],
-    accept_multiple_files=True,
-)
-if fichiers_upload:
-    for f in fichiers_upload:
-        traces_a_charger.append(("upload", f.name.replace(".gpx", ""), f))
-
-st.sidebar.divider()
-depart_en_masse = st.sidebar.checkbox(
-    "Simuler un départ en masse (00:00:00)",
-    value=True,
-    help="Recale toutes les traces à 00:00:00 pour voir tous les coureurs partir ensemble.",
-)
-
-pas_echantillonnage = st.sidebar.slider(
-    "Fluidité du replay (1 point tous les N points)", 1, 20, 10
-)
-
-opacite = st.sidebar.slider("Opacité de la carte", 0.0, 1.0, 1.0, 0.05)
-
-with st.sidebar.expander("Détection temps statique & zones", expanded=False):
-    vitesse_seuil = st.slider("Vitesse max considérée immobile (km/h)", 0.5, 3.0, 1.5, 0.1)
-    duree_min_pause = st.slider("Durée minimale d'un arrêt (secondes)", 15, 180, 90, 5)
-    rayon_zone_m = st.slider("Rayon de regroupement sur carte (m)", 15, 80, 35, 5)
-
-# --- RÉGLAGES DE CALAGE FIGÉS PAR DÉFAUT ---
-with st.sidebar.expander("Réglages de calage (Taille / Position / Rotation)", expanded=False):
-    largeur_metres = st.slider("Taille / Échelle (largeur en m)", 1500, 4500, 3180, 10)
-    etirement_v = st.slider("Étirement vertical (%)", 90.0, 110.0, 98.50, 0.5)
-    angle = st.slider("Rotation (degrés)", -20.0, 20.0, 2.50, 0.5)
-    decalage_ns = st.slider("Déplacer Nord / Sud (m)", -1000, 1000, 55, 5)
-    decalage_eo = st.slider("Déplacer Est / Ouest (m)", -1000, 1000, 35, 5)
-
-# --- 2. CHARGEMENT, ROTATION ET CALCUL DES PROPORTIONS ---
 @st.cache_data
 def charger_carte_tournee(chemin_image, degres):
     img = Image.open(chemin_image).convert("RGBA")
     img_rot = img.rotate(degres, expand=True, resample=Image.BICUBIC)
     return np.array(img_rot)
 
-image_carte = charger_carte_tournee("Carte.jpeg", angle)
-hauteur_px, largeur_px = image_carte.shape[:2]
-ratio_image = hauteur_px / largeur_px
+def trouver_fichier_carte(manche_id):
+    candidats = [f"Carte_{manche_id}.jpeg", f"Carte_{manche_id}.jpg", f"Carte_{manche_id}.png"]
+    if manche_id == "m2":
+        candidats += ["Carte.jpeg", "Carte.jpg", "Carte.png"]
+    for c in candidats:
+        if os.path.exists(c):
+            return c
+    return None
 
-ref_lat = 46.88450
-ref_lon = -2.13850
+def rendu_onglet_manche(manche):
+    m_id = manche["id"]
+    st.caption(manche["lieu"])
 
-m_par_deg_lat = 111320.0
-m_par_deg_lon = 111320.0 * math.cos(math.radians(ref_lat))
+    with st.sidebar.expander(f"Données & GPX — {manche['label']}", expanded=(m_id == "m2")):
+        fichier_donnees_upload = st.file_uploader(
+            "Fichier balises / résultats (CSV ou XLSX)",
+            type=["csv", "xlsx", "xls"],
+            key=f"data_{m_id}",
+        )
+        fichiers_locaux = sorted(
+            glob.glob(f"{m_id}/*.gpx")
+            + glob.glob(f"traces/{m_id}/*.gpx")
+            + ([p for p in glob.glob("*.gpx") + glob.glob("traces/*.gpx") if not os.path.dirname(p).endswith(("m1", "m3", "m4", "m5", "m6"))] if m_id == "m2" else [])
+        )
+        fichiers_upload = st.file_uploader(
+            "Importer des traces .gpx",
+            type=["gpx"],
+            accept_multiple_files=True,
+            key=f"gpx_{m_id}",
+        )
 
-centre_lat = ref_lat + (decalage_ns / m_par_deg_lat)
-centre_lon = ref_lon + (decalage_eo / m_par_deg_lon)
+    binomes_info = charger_donnees_binomes(m_id, fichier_donnees_upload)
 
-hauteur_metres = largeur_metres * ratio_image * (etirement_v / 100.0)
+    traces_a_charger = []
+    if fichiers_locaux:
+        for chemin in fichiers_locaux:
+            nom = os.path.basename(chemin).replace(".gpx", "")
+            if st.sidebar.checkbox(f"[{m_id.upper()}] {nom}", value=(m_id == "m2"), key=f"chk_{m_id}_{chemin}"):
+                traces_a_charger.append(("local", nom, chemin))
 
-demi_lat = (hauteur_metres / 2) / m_par_deg_lat
-demi_lon = (largeur_metres / 2) / m_par_deg_lon
+    if fichiers_upload:
+        for f in fichiers_upload:
+            traces_a_charger.append(("upload", f.name.replace(".gpx", ""), f))
 
-bounds = [
-    [centre_lat - demi_lat, centre_lon - demi_lon],
-    [centre_lat + demi_lat, centre_lon + demi_lon],
-]
+    c_opt1, c_opt2, c_opt3, c_opt4 = st.columns([1.2, 1.3, 1.3, 1.2])
+    with c_opt1:
+        depart_en_masse = st.checkbox("Départ en masse (00:00:00)", value=True, key=f"mass_{m_id}")
+    with c_opt2:
+        pas_echantillonnage = st.slider("Fluidité replay (1 pt / N)", 1, 20, 10, key=f"pas_{m_id}")
+    with c_opt3:
+        opacite = st.slider("Opacité de la carte", 0.0, 1.0, 1.0, 0.05, key=f"opa_{m_id}")
+    with c_opt4:
+        duree_min_pause = st.slider("Arrêt min (secondes)", 15, 180, 90, 5, key=f"pause_{m_id}")
 
-m = folium.Map(location=[centre_lat, centre_lon], zoom_start=15, tiles="OpenStreetMap")
+    with st.expander("Réglages de calage & détection d'arrêts", expanded=False):
+        rc1, rc2, rc3, rc4, rc5 = st.columns(5)
+        def_w = 3180 if m_id == "m2" else 3000
+        def_ev = 98.50 if m_id == "m2" else 100.0
+        def_ang = 2.50 if m_id == "m2" else 0.0
+        def_ns = 55 if m_id == "m2" else 0
+        def_eo = 35 if m_id == "m2" else 0
 
-folium.raster_layers.ImageOverlay(
-    name="Carte Orientation",
-    image=image_carte,
-    bounds=bounds,
-    opacity=opacite,
-    interactive=False,
-    zindex=1,
-).add_to(m)
+        with rc1:
+            largeur_metres = st.slider("Largeur (m)", 1500, 4500, def_w, 10, key=f"w_{m_id}")
+        with rc2:
+            etirement_v = st.slider("Étirement V (%)", 90.0, 110.0, def_ev, 0.5, key=f"ev_{m_id}")
+        with rc3:
+            angle = st.slider("Rotation (°)", -20.0, 20.0, def_ang, 0.5, key=f"ang_{m_id}")
+        with rc4:
+            decalage_ns = st.slider("Nord / Sud (m)", -1000, 1000, def_ns, 5, key=f"ns_{m_id}")
+        with rc5:
+            decalage_eo = st.slider("Est / Ouest (m)", -1000, 1000, def_eo, 5, key=f"eo_{m_id}")
 
-# --- 3. LECTURE DES GPX ET ANIMATION ---
-couleurs_defaut = ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#42d4f4", "#f032e6"]
-features_animation = []
-date_ref = datetime(2000, 1, 1, 0, 0, 0)
-stats_gpx_par_nom = {}
+        dc1, dc2 = st.columns(2)
+        with dc1:
+            vitesse_seuil = st.slider("Vitesse max immobile (km/h)", 0.5, 3.0, 1.5, 0.1, key=f"vit_{m_id}")
+        with dc2:
+            rayon_zone_m = st.slider("Rayon regroupement zones (m)", 15, 80, 35, 5, key=f"ray_{m_id}")
 
-if traces_a_charger:
-    st.sidebar.divider()
-    st.sidebar.subheader("Couleurs des coureurs")
+    ref_lat = 46.88450
+    ref_lon = -2.13850
+    m_par_deg_lat = 111320.0
+    m_par_deg_lon = 111320.0 * math.cos(math.radians(ref_lat))
+
+    centre_lat = ref_lat + (decalage_ns / m_par_deg_lat)
+    centre_lon = ref_lon + (decalage_eo / m_par_deg_lon)
+
+    m = folium.Map(location=[centre_lat, centre_lon], zoom_start=15, tiles="OpenStreetMap")
+
+    fichier_carte = trouver_fichier_carte(m_id)
+    if fichier_carte:
+        image_carte = charger_carte_tournee(fichier_carte, angle)
+        hauteur_px, largeur_px = image_carte.shape[:2]
+        ratio_image = hauteur_px / largeur_px
+        hauteur_metres = largeur_metres * ratio_image * (etirement_v / 100.0)
+        demi_lat = (hauteur_metres / 2) / m_par_deg_lat
+        demi_lon = (largeur_metres / 2) / m_par_deg_lon
+        bounds = [
+            [centre_lat - demi_lat, centre_lon - demi_lon],
+            [centre_lat + demi_lat, centre_lon + demi_lon],
+        ]
+        folium.raster_layers.ImageOverlay(
+            name="Carte Orientation",
+            image=image_carte,
+            bounds=bounds,
+            opacity=opacite,
+            interactive=False,
+            zindex=1,
+        ).add_to(m)
+
+    couleurs_defaut = ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#42d4f4", "#f032e6"]
+    features_animation = []
+    date_ref = datetime(2000, 1, 1, 0, 0, 0)
+    stats_gpx_par_nom = {}
 
     for idx, (source_type, nom_coureur, source) in enumerate(traces_a_charger):
-        couleur_init = couleurs_defaut[idx % len(couleurs_defaut)]
-        couleur = st.sidebar.color_picker(nom_coureur, couleur_init, key=f"color_{idx}_{nom_coureur}")
-
+        couleur = couleurs_defaut[idx % len(couleurs_defaut)]
         if source_type == "local":
             with open(source, "r", encoding="utf-8") as f:
                 gpx = gpxpy.parse(f)
@@ -400,11 +574,7 @@ if traces_a_charger:
 
                 for pt in segment.points[::pas_echantillonnage]:
                     if pt.time:
-                        if depart_en_masse and t0 is not None:
-                            temps_affiche = (date_ref + (pt.time - t0)).isoformat()
-                        else:
-                            temps_affiche = pt.time.isoformat()
-
+                        temps_affiche = (date_ref + (pt.time - t0)).isoformat() if (depart_en_masse and t0 is not None) else pt.time.isoformat()
                         features_animation.append({
                             "type": "Feature",
                             "geometry": {
@@ -453,12 +623,13 @@ if traces_a_charger:
 
     zones_arret = regrouper_zones_arret(
         stats_gpx_par_nom,
+        binomes_info,
         rayon_m=rayon_zone_m,
         duree_min_zone_s=float(duree_min_pause),
         max_zones=12,
     )
     if zones_arret:
-        calque_arrets = folium.FeatureGroup(name="Zones d'arrêt > 1'30 (cliquer)")
+        calque_arrets = folium.FeatureGroup(name="Zones d'arrêt (cliquer)")
         for rang, z in enumerate(zones_arret, start=1):
             lignes_html = []
             items_tries = sorted(
@@ -495,80 +666,85 @@ if traces_a_charger:
 
         calque_arrets.add_to(m)
 
-folium.LayerControl().add_to(m)
+    folium.LayerControl().add_to(m)
 
-# --- 4. AFFICHAGE PRINCIPAL : CARTE À GAUCHE, BINÔMES À DROITE ---
-col_carte, col_droite = st.columns([2.2, 1.1])
+    col_carte, col_droite = st.columns([2.2, 1.1])
 
-with col_carte:
-    st_folium(m, width=None, height=720, returned_objects=[])
-
-with col_droite:
-    st.subheader("Classement & Ratios (7 binômes)")
-    st.caption("40 balises + 2 à 30 pts + 2 à 40 pts + 2 liaisons à 20 pts")
-
-    gpx_par_binome = {}
-    for cle_gpx, info_gpx in stats_gpx_par_nom.items():
-        binome_match = trouver_info_binome(info_gpx["nom"])
-        if binome_match:
-            gpx_par_binome[binome_match["nom"]] = info_gpx
-
-    for b in BINOMES_INFO:
-        info_gpx = gpx_par_binome.get(b["nom"])
-        if info_gpx and info_gpx["km"] > 0:
-            km = info_gpx["km"]
-            ratio_bal_km = f"{b['balises_ok'] / km:.2f} bal/km"
-            dist_txt = f"{km:.1f} km"
-            statique_txt = formater_duree(info_gpx["statique_s"])
-
-            vit_mvt_txt = formater_vitesse_kmh(km, info_gpx["temps_mouvement_s"])
-            all_mvt_txt = formater_allure_min_km(km, info_gpx["temps_mouvement_s"])
-            vit_glob_txt = formater_vitesse_kmh(km, info_gpx["duree_totale_s"])
-            all_glob_txt = formater_allure_min_km(km, info_gpx["duree_totale_s"])
-
-            top_pauses = info_gpx["pauses"][:3]
-            pauses_txt = ", ".join(
-                f"{formater_duree(p['duree_s'])} @ {formater_ecoule(p['ecoule_s'])}"
-                for p in top_pauses
-            )
-        else:
-            ratio_bal_km = "—"
-            dist_txt = "GPX à charger"
-            statique_txt = "—"
-            vit_mvt_txt = "—"
-            all_mvt_txt = "—"
-            vit_glob_txt = "—"
-            all_glob_txt = "—"
-            pauses_txt = ""
+    with col_carte:
+        st_folium(m, width=None, height=660, returned_objects=[], key=f"map_{m_id}")
 
         with st.container(border=True):
-            c1, c2 = st.columns([1.55, 1.05])
-            with c1:
-                st.markdown(f"**{b['nom']}**")
-                st.caption(b["classement"])
-            with c2:
-                st.markdown(f"**{b['score']}** · `{b['temps']}`")
-                st.caption(f"{dist_txt} · **{ratio_bal_km}**")
-            st.caption(b["detail"])
-            if info_gpx:
-                st.caption(
-                    f"Mouvement : **{vit_mvt_txt}** (**{all_mvt_txt}**) · "
-                    f"Global : {vit_glob_txt} ({all_glob_txt})"
-                )
-                st.caption(
-                    f"Temps statique (>1'30) : **{statique_txt}**"
-                    + (f" · Arrêts : {pauses_txt}" if pauses_txt else "")
-                )
+            st.subheader("Ordre des balises prises par binôme")
+            st.caption(
+                "Séquence chronologique extraite des feuilles de résultats (ou surchargée via un fichier CSV/XLSX)."
+            )
+            for b in binomes_info:
+                ordre = b.get("ordre_balises", "")
+                if ordre:
+                    st.markdown(f"**{b['nom']}** : {ordre}")
+                else:
+                    st.markdown(f"**{b['nom']}** : *ordre des balises non renseigné*")
 
-    noms_connus = {normaliser_nom(b["nom"]) for b in BINOMES_INFO}
-    autres_traces = [
-        v for k, v in stats_gpx_par_nom.items()
-        if not any(nk in k or k in nk for nk in noms_connus)
-    ]
-    if autres_traces:
-        st.divider()
-        st.caption("Autres traces chargées")
-        for at in autres_traces:
-            vit_m = formater_vitesse_kmh(at["km"], at["temps_mouvement_s"])
-            all_m = formater_allure_min_km(at["km"], at["temps_mouvement_s"])
-            st.write(f"• **{at['nom']}** : {at['km']:.1f} km · {vit_m} ({all_m}) · statique {formater_duree(at['statique_s'])}")
+    with col_droite:
+        st.subheader("Classement & Ratios (7 binômes)")
+        if m_id == "m2":
+            st.caption("40 balises + 2 à 30 pts + 2 à 40 pts + 2 liaisons à 20 pts")
+
+        gpx_par_binome = {}
+        for cle_gpx, info_gpx in stats_gpx_par_nom.items():
+            binome_match = trouver_info_binome(info_gpx["nom"], binomes_info)
+            if binome_match:
+                gpx_par_binome[binome_match["nom"]] = info_gpx
+
+        for b in binomes_info:
+            info_gpx = gpx_par_binome.get(b["nom"])
+            if info_gpx and info_gpx["km"] > 0:
+                km = info_gpx["km"]
+                bal_ok = b.get("balises_ok", 0) or 0
+                ratio_bal_km = f"{bal_ok / km:.2f} bal/km" if bal_ok > 0 else "—"
+                dist_txt = f"{km:.1f} km"
+                statique_txt = formater_duree(info_gpx["statique_s"])
+                vit_mvt_txt = formater_vitesse_kmh(km, info_gpx["temps_mouvement_s"])
+                all_mvt_txt = formater_allure_min_km(km, info_gpx["temps_mouvement_s"])
+                vit_glob_txt = formater_vitesse_kmh(km, info_gpx["duree_totale_s"])
+                all_glob_txt = formater_allure_min_km(km, info_gpx["duree_totale_s"])
+                top_pauses = info_gpx["pauses"][:3]
+                pauses_txt = ", ".join(
+                    f"{formater_duree(p['duree_s'])} @ {formater_ecoule(p['ecoule_s'])}"
+                    for p in top_pauses
+                )
+            else:
+                ratio_bal_km = "—"
+                dist_txt = "GPX à charger"
+                statique_txt = "—"
+                vit_mvt_txt = "—"
+                all_mvt_txt = "—"
+                vit_glob_txt = "—"
+                all_glob_txt = "—"
+                pauses_txt = ""
+
+            with st.container(border=True):
+                c1, c2 = st.columns([1.55, 1.05])
+                with c1:
+                    st.markdown(f"**{b['nom']}**")
+                    if b.get("classement"):
+                        st.caption(b["classement"])
+                with c2:
+                    st.markdown(f"**{b['score']}** · `{b['temps']}`")
+                    st.caption(f"{dist_txt} · **{ratio_bal_km}**")
+                if b.get("detail"):
+                    st.caption(b["detail"])
+                if info_gpx:
+                    st.caption(
+                        f"Mouvement : **{vit_mvt_txt}** (**{all_mvt_txt}**) · "
+                        f"Global : {vit_glob_txt} ({all_glob_txt})"
+                    )
+                    st.caption(
+                        f"Temps statique : **{statique_txt}**"
+                        + (f" · Arrêts : {pauses_txt}" if pauses_txt else "")
+                    )
+
+onglets = st.tabs([m["label"] for m in MANCHES])
+for onglet, manche in zip(onglets, MANCHES):
+    with onglet:
+        rendu_onglet_manche(manche)
