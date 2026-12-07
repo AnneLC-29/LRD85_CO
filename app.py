@@ -16,12 +16,69 @@ st.set_page_config(page_title="Challenge Vendée Orientation — 6 Manches", lay
 st.title("Suivi GPS & Débriefing — Challenge Vendée Orientation")
 
 MANCHES = [
-    {"id": "m1", "label": "Manche 1 · 18 Oct. (RAID LANDES)", "lieu": "CVO #1 by RAID LANDES"},
+    {"id": "m1", "label": "Manche 1 · 18 Oct. (RAID LANDES)", "lieu": "Montaigu — CVO #1 by RAID LANDES"},
     {"id": "m2", "label": "Manche 2 · 06 Déc. (CAP À L'OUEST)", "lieu": "La Barre-de-Monts / Fromentine — CVO #2 by CAP A L'OUEST"},
     {"id": "m3", "label": "Manche 3 · 17 Janv. (RVP)", "lieu": "CVO #3 by RVP"},
     {"id": "m4", "label": "Manche 4 · 31 Janv. (RAID'YON)", "lieu": "CVO #4 by RAID'YON"},
     {"id": "m5", "label": "Manche 5 · 14 Févr. (RAIDS DINGUES 85)", "lieu": "CVO #5 by LES RAIDS DINGUES 85"},
     {"id": "m6", "label": "Manche 6 · 07 Mars (CHANTONNAY RAID)", "lieu": "CVO #6 by CHANTONNAY RAID"},
+]
+
+BINOMES_M1_DEFAUT = [
+    {
+        "nom": "Anne & Nadine (AN)",
+        "score": "—",
+        "temps": "—",
+        "classement": "CHEVOLEAU Anne · BRUNOT Nadine",
+        "detail": "",
+        "balises_ok": 0,
+        "ordre_balises": "",
+    },
+    {
+        "nom": "Christophe & Grégory (CG)",
+        "score": "—",
+        "temps": "—",
+        "classement": "AUBRY Christophe · BONNIN Grégory",
+        "detail": "",
+        "balises_ok": 0,
+        "ordre_balises": "",
+    },
+    {
+        "nom": "Gaëtan & Ludovic (GL)",
+        "score": "—",
+        "temps": "—",
+        "classement": "BAUDRY Gaëtan · JANVIER Ludovic",
+        "detail": "",
+        "balises_ok": 0,
+        "ordre_balises": "",
+    },
+    {
+        "nom": "Julie & Jean-François (JJF)",
+        "score": "—",
+        "temps": "—",
+        "classement": "BAUDRY Julie · COUE Jean-Francois",
+        "detail": "",
+        "balises_ok": 0,
+        "ordre_balises": "",
+    },
+    {
+        "nom": "Mathieu & Stéphane (MS)",
+        "score": "—",
+        "temps": "—",
+        "classement": "BOBIN Mathieu · RENAUD Stéphane",
+        "detail": "",
+        "balises_ok": 0,
+        "ordre_balises": "",
+    },
+    {
+        "nom": "Simon & ? (S?)",
+        "score": "—",
+        "temps": "—",
+        "classement": "BLUTEAU Simon",
+        "detail": "",
+        "balises_ok": 0,
+        "ordre_balises": "",
+    },
 ]
 
 BINOMES_M2_DEFAUT = [
@@ -146,18 +203,13 @@ def formater_ordre_balises(val):
     return " → ".join(morceaux)
 
 def charger_donnees_binomes(manche_id, fichier_upload=None):
-    base = [dict(b) for b in BINOMES_M2_DEFAUT] if manche_id == "m2" else [
-        {
-            "nom": b["nom"],
-            "score": "—",
-            "temps": "—",
-            "classement": "",
-            "detail": "",
-            "balises_ok": 0,
-            "ordre_balises": "",
-        }
-        for b in BINOMES_M2_DEFAUT
-    ]
+    if manche_id == "m1":
+        base = [dict(b) for b in BINOMES_M1_DEFAUT]
+    elif manche_id == "m2":
+        base = [dict(b) for b in BINOMES_M2_DEFAUT]
+    else:
+        # Manches suivantes laissées à blanc par défaut
+        base = []
 
     source_df = None
     if fichier_upload is not None:
@@ -212,8 +264,8 @@ def charger_donnees_binomes(manche_id, fichier_upload=None):
         if not cible:
             cible = {
                 "nom": nom_val,
-                "score": "",
-                "temps": "",
+                "score": "—",
+                "temps": "—",
                 "classement": "",
                 "detail": "",
                 "balises_ok": 0,
@@ -675,18 +727,18 @@ def rendu_onglet_manche(manche):
 
         with st.container(border=True):
             st.subheader("Ordre des balises prises par binôme")
-            st.caption(
-                "Séquence chronologique extraite des feuilles de résultats (ou surchargée via un fichier CSV/XLSX)."
-            )
-            for b in binomes_info:
-                ordre = b.get("ordre_balises", "")
-                if ordre:
-                    st.markdown(f"**{b['nom']}** : {ordre}")
-                else:
-                    st.markdown(f"**{b['nom']}** : *ordre des balises non renseigné*")
+            if binomes_info:
+                for b in binomes_info:
+                    ordre = b.get("ordre_balises", "")
+                    if ordre:
+                        st.markdown(f"**{b['nom']}** : {ordre}")
+                    else:
+                        st.markdown(f"**{b['nom']}** : *ordre des balises non renseigné*")
+            else:
+                st.caption("Aucun binôme renseigné pour cette manche.")
 
     with col_droite:
-        st.subheader("Classement & Ratios (7 binômes)")
+        st.subheader("Classement & Ratios")
         if m_id == "m2":
             st.caption("40 balises + 2 à 30 pts + 2 à 40 pts + 2 liaisons à 20 pts")
 
@@ -696,53 +748,56 @@ def rendu_onglet_manche(manche):
             if binome_match:
                 gpx_par_binome[binome_match["nom"]] = info_gpx
 
-        for b in binomes_info:
-            info_gpx = gpx_par_binome.get(b["nom"])
-            if info_gpx and info_gpx["km"] > 0:
-                km = info_gpx["km"]
-                bal_ok = b.get("balises_ok", 0) or 0
-                ratio_bal_km = f"{bal_ok / km:.2f} bal/km" if bal_ok > 0 else "—"
-                dist_txt = f"{km:.1f} km"
-                statique_txt = formater_duree(info_gpx["statique_s"])
-                vit_mvt_txt = formater_vitesse_kmh(km, info_gpx["temps_mouvement_s"])
-                all_mvt_txt = formater_allure_min_km(km, info_gpx["temps_mouvement_s"])
-                vit_glob_txt = formater_vitesse_kmh(km, info_gpx["duree_totale_s"])
-                all_glob_txt = formater_allure_min_km(km, info_gpx["duree_totale_s"])
-                top_pauses = info_gpx["pauses"][:3]
-                pauses_txt = ", ".join(
-                    f"{formater_duree(p['duree_s'])} @ {formater_ecoule(p['ecoule_s'])}"
-                    for p in top_pauses
-                )
-            else:
-                ratio_bal_km = "—"
-                dist_txt = "GPX à charger"
-                statique_txt = "—"
-                vit_mvt_txt = "—"
-                all_mvt_txt = "—"
-                vit_glob_txt = "—"
-                all_glob_txt = "—"
-                pauses_txt = ""
+        if binomes_info:
+            for b in binomes_info:
+                info_gpx = gpx_par_binome.get(b["nom"])
+                if info_gpx and info_gpx["km"] > 0:
+                    km = info_gpx["km"]
+                    bal_ok = b.get("balises_ok", 0) or 0
+                    ratio_bal_km = f"{bal_ok / km:.2f} bal/km" if bal_ok > 0 else "—"
+                    dist_txt = f"{km:.1f} km"
+                    statique_txt = formater_duree(info_gpx["statique_s"])
+                    vit_mvt_txt = formater_vitesse_kmh(km, info_gpx["temps_mouvement_s"])
+                    all_mvt_txt = formater_allure_min_km(km, info_gpx["temps_mouvement_s"])
+                    vit_glob_txt = formater_vitesse_kmh(km, info_gpx["duree_totale_s"])
+                    all_glob_txt = formater_allure_min_km(km, info_gpx["duree_totale_s"])
+                    top_pauses = info_gpx["pauses"][:3]
+                    pauses_txt = ", ".join(
+                        f"{formater_duree(p['duree_s'])} @ {formater_ecoule(p['ecoule_s'])}"
+                        for p in top_pauses
+                    )
+                else:
+                    ratio_bal_km = "—"
+                    dist_txt = "GPX à charger"
+                    statique_txt = "—"
+                    vit_mvt_txt = "—"
+                    all_mvt_txt = "—"
+                    vit_glob_txt = "—"
+                    all_glob_txt = "—"
+                    pauses_txt = ""
 
-            with st.container(border=True):
-                c1, c2 = st.columns([1.55, 1.05])
-                with c1:
-                    st.markdown(f"**{b['nom']}**")
-                    if b.get("classement"):
-                        st.caption(b["classement"])
-                with c2:
-                    st.markdown(f"**{b['score']}** · `{b['temps']}`")
-                    st.caption(f"{dist_txt} · **{ratio_bal_km}**")
-                if b.get("detail"):
-                    st.caption(b["detail"])
-                if info_gpx:
-                    st.caption(
-                        f"Mouvement : **{vit_mvt_txt}** (**{all_mvt_txt}**) · "
-                        f"Global : {vit_glob_txt} ({all_glob_txt})"
-                    )
-                    st.caption(
-                        f"Temps statique : **{statique_txt}**"
-                        + (f" · Arrêts : {pauses_txt}" if pauses_txt else "")
-                    )
+                with st.container(border=True):
+                    c1, c2 = st.columns([1.55, 1.05])
+                    with c1:
+                        st.markdown(f"**{b['nom']}**")
+                        if b.get("classement"):
+                            st.caption(b["classement"])
+                    with c2:
+                        st.markdown(f"**{b['score']}** · `{b['temps']}`")
+                        st.caption(f"{dist_txt} · **{ratio_bal_km}**")
+                    if b.get("detail"):
+                        st.caption(b["detail"])
+                    if info_gpx:
+                        st.caption(
+                            f"Mouvement : **{vit_mvt_txt}** (**{all_mvt_txt}**) · "
+                            f"Global : {vit_glob_txt} ({all_glob_txt})"
+                        )
+                        st.caption(
+                            f"Temps statique : **{statique_txt}**"
+                            + (f" · Arrêts : {pauses_txt}" if pauses_txt else "")
+                        )
+        else:
+            st.caption("Manche laissée à blanc : importez un fichier CSV/XLSX ou des traces GPX.")
 
 onglets = st.tabs([m["label"] for m in MANCHES])
 for onglet, manche in zip(onglets, MANCHES):
