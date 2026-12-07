@@ -57,7 +57,7 @@ BINOMES_INFO = [
         "balises_ok": 31,
     },
     {
-        "nom": "Anne & Cécile",
+        "nom": "Anne & Céline",
         "score": "640 pts",
         "temps": "2:29:11",
         "classement": "156ème / 211 — 15ème féminine / 35",
