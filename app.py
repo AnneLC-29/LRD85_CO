@@ -24,9 +24,20 @@ MANCHES = [
     {"id": "m6", "label": "Manche 6 · 07 Mars (CHANTONNAY RAID)", "lieu": "CVO #6 by CHANTONNAY RAID"},
 ]
 
+COULEURS_7 = [
+    "#e11d48",  # 1. Rouge
+    "#2563eb",  # 2. Bleu roi
+    "#059669",  # 3. Vert émeraude
+    "#ea580c",  # 4. Orange
+    "#7c3aed",  # 5. Violet
+    "#0891b2",  # 6. Cyan / Bleu clair
+    "#db2777",  # 7. Rose / Magenta
+]
+
 BINOMES_M1_DEFAUT = [
     {
         "nom": "Anne & Nadine (AN)",
+        "couleur": COULEURS_7[0],
         "score": "—",
         "temps": "—",
         "classement": "CHEVOLEAU Anne · BRUNOT Nadine",
@@ -36,6 +47,7 @@ BINOMES_M1_DEFAUT = [
     },
     {
         "nom": "Christophe & Grégory (CG)",
+        "couleur": COULEURS_7[1],
         "score": "—",
         "temps": "—",
         "classement": "AUBRY Christophe · BONNIN Grégory",
@@ -45,6 +57,7 @@ BINOMES_M1_DEFAUT = [
     },
     {
         "nom": "Gaëtan & Ludovic (GL)",
+        "couleur": COULEURS_7[2],
         "score": "—",
         "temps": "—",
         "classement": "BAUDRY Gaëtan · JANVIER Ludovic",
@@ -54,6 +67,7 @@ BINOMES_M1_DEFAUT = [
     },
     {
         "nom": "Julie & Jean-François (JJF)",
+        "couleur": COULEURS_7[3],
         "score": "—",
         "temps": "—",
         "classement": "BAUDRY Julie · COUE Jean-Francois",
@@ -63,6 +77,7 @@ BINOMES_M1_DEFAUT = [
     },
     {
         "nom": "Mathieu & Stéphane (MS)",
+        "couleur": COULEURS_7[4],
         "score": "—",
         "temps": "—",
         "classement": "BOBIN Mathieu · RENAUD Stéphane",
@@ -72,6 +87,7 @@ BINOMES_M1_DEFAUT = [
     },
     {
         "nom": "Simon & ? (S?)",
+        "couleur": COULEURS_7[5],
         "score": "—",
         "temps": "—",
         "classement": "BLUTEAU Simon",
@@ -84,6 +100,7 @@ BINOMES_M1_DEFAUT = [
 BINOMES_M2_DEFAUT = [
     {
         "nom": "Axelle & Mathieu",
+        "couleur": COULEURS_7[0],
         "score": "980 pts",
         "temps": "2:23:07",
         "classement": "29ème / 211 — 3ème mixte / 49",
@@ -98,6 +115,7 @@ BINOMES_M2_DEFAUT = [
     },
     {
         "nom": "Simon & Tony",
+        "couleur": COULEURS_7[1],
         "score": "880 pts",
         "temps": "2:32:58",
         "classement": "74ème / 211",
@@ -112,6 +130,7 @@ BINOMES_M2_DEFAUT = [
     },
     {
         "nom": "François & Jean-François",
+        "couleur": COULEURS_7[2],
         "score": "790 pts",
         "temps": "2:28:53",
         "classement": "100ème / 211",
@@ -125,6 +144,7 @@ BINOMES_M2_DEFAUT = [
     },
     {
         "nom": "Raphaël & Rémy",
+        "couleur": COULEURS_7[3],
         "score": "740 pts",
         "temps": "2:23:10",
         "classement": "109ème / 211",
@@ -138,6 +158,7 @@ BINOMES_M2_DEFAUT = [
     },
     {
         "nom": "Delphine & Christophe",
+        "couleur": COULEURS_7[4],
         "score": "720 pts",
         "temps": "2:28:44",
         "classement": "122ème / 211 — 20ème mixte / 49",
@@ -151,6 +172,7 @@ BINOMES_M2_DEFAUT = [
     },
     {
         "nom": "Anne & Céline",
+        "couleur": COULEURS_7[5],
         "score": "640 pts",
         "temps": "2:29:11",
         "classement": "156ème / 211 — 15ème féminine / 35",
@@ -164,6 +186,7 @@ BINOMES_M2_DEFAUT = [
     },
     {
         "nom": "Anne & Nadine",
+        "couleur": COULEURS_7[6],
         "score": "520 pts",
         "temps": "2:28:40",
         "classement": "186ème / 211 — 26ème féminine / 35",
@@ -288,7 +311,7 @@ def charger_donnees_binomes(manche_id, fichier_upload=None):
     if not col_nom:
         return base
 
-    for _, row in source_df.iterrows():
+    for idx_r, row in source_df.iterrows():
         nom_val = str(row.get(col_nom, "")).strip()
         if not nom_val:
             continue
@@ -302,6 +325,7 @@ def charger_donnees_binomes(manche_id, fichier_upload=None):
         if not cible:
             cible = {
                 "nom": nom_val,
+                "couleur": COULEURS_7[len(base) % len(COULEURS_7)],
                 "score": "—",
                 "temps": "—",
                 "classement": "",
@@ -620,13 +644,18 @@ def rendu_onglet_manche(manche):
             zindex=1,
         ).add_to(m)
 
-    couleurs_defaut = ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#42d4f4", "#f032e6"]
     features_animation = []
     date_ref = datetime(2000, 1, 1, 0, 0, 0)
     stats_gpx_par_nom = {}
 
     for idx, (source_type, nom_coureur, source) in enumerate(traces_a_charger):
-        couleur = couleurs_defaut[idx % len(couleurs_defaut)]
+        binome_associe = trouver_info_binome(nom_coureur, binomes_info)
+        couleur = (
+            binome_associe.get("couleur")
+            if binome_associe and binome_associe.get("couleur")
+            else COULEURS_7[idx % len(COULEURS_7)]
+        )
+
         if source_type == "local":
             with open(source, "r", encoding="utf-8") as f:
                 gpx = gpxpy.parse(f)
@@ -758,7 +787,6 @@ def rendu_onglet_manche(manche):
 
     folium.LayerControl().add_to(m)
 
-    # Associer les stats GPX et couleurs aux binômes
     gpx_par_binome = {}
     for cle_gpx, info_gpx in stats_gpx_par_nom.items():
         binome_match = trouver_info_binome(info_gpx["nom"], binomes_info)
@@ -767,11 +795,7 @@ def rendu_onglet_manche(manche):
 
     couleurs_par_binome = {}
     for idx_b, b in enumerate(binomes_info):
-        info_gpx = gpx_par_binome.get(b["nom"])
-        if info_gpx and info_gpx.get("couleur"):
-            couleurs_par_binome[b["nom"]] = info_gpx["couleur"]
-        elif traces_a_charger:
-            couleurs_par_binome[b["nom"]] = couleurs_defaut[idx_b % len(couleurs_defaut)]
+        couleurs_par_binome[b["nom"]] = b.get("couleur") or COULEURS_7[idx_b % len(COULEURS_7)]
 
     col_carte, col_droite = st.columns([2.2, 1.1])
 
