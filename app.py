@@ -158,7 +158,7 @@ def distance_metres(lat1, lon1, lat2, lon2):
     a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
     return 2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
-def analyser_temps_statique(gpx, vitesse_max_kmh=1.5, duree_min_arret_s=30):
+def analyser_temps_statique(gpx, vitesse_max_kmh=1.5, duree_min_arret_s=90):
     t_debut_trace = None
     for track in gpx.tracks:
         for segment in track.segments:
@@ -220,13 +220,13 @@ def analyser_temps_statique(gpx, vitesse_max_kmh=1.5, duree_min_arret_s=30):
     pauses.sort(key=lambda x: x["duree_s"], reverse=True)
     return total_statique_s, pauses
 
-def regrouper_zones_arret(stats_par_nom, rayon_m=35.0, max_zones=12):
+def regrouper_zones_arret(stats_par_nom, rayon_m=35.0, duree_min_zone_s=90.0, max_zones=12):
     evenements = []
     for _, info in stats_par_nom.items():
         binome = trouver_info_binome(info["nom"])
         libelle = binome["nom"] if binome else info["nom"]
         for p in info["pauses"]:
-            if p["lat"] is not None and p["lon"] is not None:
+            if p["lat"] is not None and p["lon"] is not None and p["duree_s"] > duree_min_zone_s:
                 evenements.append({
                     "binome": libelle,
                     "duree_s": p["duree_s"],
@@ -256,6 +256,7 @@ def regrouper_zones_arret(stats_par_nom, rayon_m=35.0, max_zones=12):
             zone_proche["total_s"] += ev["duree_s"]
             zone_proche["par_binome"].setdefault(ev["binome"], []).append(ev)
 
+    zones = [z for z in zones if z["total_s"] > duree_min_zone_s]
     zones.sort(key=lambda z: z["total_s"], reverse=True)
     return zones[:max_zones]
 
@@ -296,7 +297,7 @@ opacite = st.sidebar.slider("Opacité de la carte", 0.0, 1.0, 1.0, 0.05)
 
 with st.sidebar.expander("Détection temps statique & zones", expanded=False):
     vitesse_seuil = st.slider("Vitesse max considérée immobile (km/h)", 0.5, 3.0, 1.5, 0.1)
-    duree_min_pause = st.slider("Durée minimale d'un arrêt (secondes)", 15, 120, 30, 5)
+    duree_min_pause = st.slider("Durée minimale d'un arrêt (secondes)", 15, 180, 90, 5)
     rayon_zone_m = st.slider("Rayon de regroupement sur carte (m)", 15, 80, 35, 5)
 
 # --- RÉGLAGES DE CALAGE FIGÉS PAR DÉFAUT ---
@@ -450,9 +451,14 @@ if traces_a_charger:
             time_slider_drag_update=True,
         ).add_to(m)
 
-    zones_arret = regrouper_zones_arret(stats_gpx_par_nom, rayon_m=rayon_zone_m, max_zones=12)
+    zones_arret = regrouper_zones_arret(
+        stats_gpx_par_nom,
+        rayon_m=rayon_zone_m,
+        duree_min_zone_s=float(duree_min_pause),
+        max_zones=12,
+    )
     if zones_arret:
-        calque_arrets = folium.FeatureGroup(name="Zones d'arrêt (cliquer)")
+        calque_arrets = folium.FeatureGroup(name="Zones d'arrêt > 1'30 (cliquer)")
         for rang, z in enumerate(zones_arret, start=1):
             lignes_html = []
             items_tries = sorted(
@@ -550,7 +556,7 @@ with col_droite:
                     f"Global : {vit_glob_txt} ({all_glob_txt})"
                 )
                 st.caption(
-                    f"Temps statique : **{statique_txt}**"
+                    f"Temps statique (>1'30) : **{statique_txt}**"
                     + (f" · Arrêts : {pauses_txt}" if pauses_txt else "")
                 )
 
