@@ -9,16 +9,92 @@ import numpy as np
 import math
 import glob
 import os
+import re
 
 st.set_page_config(page_title="Suivi GPS - Fromentine", layout="wide")
 st.title("Suivi de traces GPS - La Barre-de-Monts")
 
+# --- DONNÉES DES 7 BINÔMES ---
+BINOMES_INFO = [
+    {
+        "nom": "Axelle_Mathieu",
+        "score": "980 pts",
+        "temps": "2:23:07",
+        "classement": "29ème / 211 — 3ème mixte / 49",
+        "detail": "40 balises + 2×30 pts + 2×40 pts + 2 liaisons",
+        "balises_ok": 44,  # 40 normales + 2 tracées + 2 liaisons
+    },
+    {
+        "nom": "Simon & Tony",
+        "score": "880 pts",
+        "temps": "2:32:58",
+        "classement": "74ème / 211",
+        "detail": "38 balises + 2×30 pts + 2×40 pts + 2 liaisons (−60 pts / 3' entamées)",
+        "balises_ok": 42,
+    },
+    {
+        "nom": "François_Jean-François",
+        "score": "790 pts",
+        "temps": "2:28:53",
+        "classement": "100ème / 211",
+        "detail": "37/40 balises + 1×30 pts + 0×40 pts + 1 liaison",
+        "balises_ok": 39,
+    },
+    {
+        "nom": "Raphaël & Rémy",
+        "score": "740 pts",
+        "temps": "2:23:10",
+        "classement": "109ème / 211",
+        "detail": "30 balises + 2×30 pts + 2×40 pts + 2 liaisons",
+        "balises_ok": 34,
+    },
+    {
+        "nom": "Delphine & Christophe",
+        "score": "720 pts",
+        "temps": "2:28:44",
+        "classement": "122ème / 211 — 20ème mixte / 49",
+        "detail": "28/40 balises + 2×30 pts + 2×40 pts + 1 liaison",
+        "balises_ok": 31,
+    },
+    {
+        "nom": "Anne_Céline",
+        "score": "640 pts",
+        "temps": "2:29:11",
+        "classement": "156ème / 211 — 15ème féminine / 35",
+        "detail": "27/40 balises + 2×30 pts + 1×40 pts + 1 liaison",
+        "balises_ok": 31,
+    },
+    {
+        "nom": "Anne & Nadine",
+        "score": "520 pts",
+        "temps": "2:28:40",
+        "classement": "186ème / 211 — 26ème féminine / 35",
+        "detail": "24/40 balises + 0×30 pts + 1×40 pts + 0 liaison",
+        "balises_ok": 25,
+    },
+]
+
+def normaliser_nom(texte):
+    return re.sub(r"[^a-z0-9]", "", texte.lower())
+
+def trouver_info_binome(nom_trace):
+    cle_trace = normaliser_nom(nom_trace)
+    for b in BINOMES_INFO:
+        cle_b = normaliser_nom(b["nom"])
+        if cle_trace == cle_b or cle_b in cle_trace or cle_trace in cle_b:
+            return b
+    return None
+
+def calculer_distance_km(gpx):
+    total_metres = gpx.length_3d()
+    if not total_metres or total_metres <= 0:
+        total_metres = gpx.length_2d() or 0.0
+    return total_metres / 1000.0
+
 # --- 1. BARRE LATÉRALE : TRACES DU CLUB ET OPTIONS ---
 st.sidebar.header("1. Traces GPX")
 
-# Détection automatique des fichiers .gpx déposés sur GitHub (à la racine ou dans un dossier "traces/")
 fichiers_locaux = sorted(glob.glob("*.gpx") + glob.glob("traces/*.gpx"))
-
 traces_a_charger = []
 
 if fichiers_locaux:
@@ -103,6 +179,7 @@ folium.raster_layers.ImageOverlay(
 couleurs_defaut = ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#42d4f4", "#f032e6"]
 features_animation = []
 date_ref = datetime(2000, 1, 1, 0, 0, 0)
+stats_gpx_par_nom = {}
 
 if traces_a_charger:
     st.sidebar.divider()
@@ -117,6 +194,13 @@ if traces_a_charger:
                 gpx = gpxpy.parse(f)
         else:
             gpx = gpxpy.parse(source)
+
+        km_parcourus = calculer_distance_km(gpx)
+        stats_gpx_par_nom[normaliser_nom(nom_coureur)] = {
+            "nom": nom_coureur,
+            "km": km_parcourus,
+            "couleur": couleur,
+        }
 
         points_trace = []
         t0 = None
@@ -183,4 +267,50 @@ if traces_a_charger:
 
 folium.LayerControl().add_to(m)
 
-st_folium(m, width=1200, height=700, returned_objects=[])
+# --- 4. AFFICHAGE PRINCIPAL : CARTE À GAUCHE, BINÔMES À DROITE ---
+col_carte, col_droite = st.columns([2.2, 1.1])
+
+with col_carte:
+    st_folium(m, width=None, height=720, returned_objects=[])
+
+with col_droite:
+    st.subheader("Classement & Ratios (7 binômes)")
+    st.caption("40 balises + 2 à 30 pts + 2 à 40 pts + 2 liaisons à 20 pts")
+
+    # Associer les stats GPX trouvées aux binômes
+    km_par_binome = {}
+    for cle_gpx, info_gpx in stats_gpx_par_nom.items():
+        binome_match = trouver_info_binome(info_gpx["nom"])
+        if binome_match:
+            km_par_binome[binome_match["nom"]] = info_gpx["km"]
+
+    for b in BINOMES_INFO:
+        km = km_par_binome.get(b["nom"])
+        if km and km > 0:
+            ratio_bal_km = f"{b['balises_ok'] / km:.2f} bal/km"
+            dist_txt = f"{km:.1f} km"
+        else:
+            ratio_bal_km = "—"
+            dist_txt = "GPX à charger"
+
+        with st.container(border=True):
+            c1, c2 = st.columns([1.6, 1])
+            with c1:
+                st.markdown(f"**{b['nom']}**")
+                st.caption(b["classement"])
+            with c2:
+                st.markdown(f"**{b['score']}** · `{b['temps']}`")
+                st.caption(f"{dist_txt} · **{ratio_bal_km}**")
+            st.caption(b["detail"])
+
+    # Afficher aussi les éventuels fichiers GPX importés qui ne correspondent pas à un binôme de la liste
+    noms_connus = {normaliser_nom(b["nom"]) for b in BINOMES_INFO}
+    autres_traces = [
+        v for k, v in stats_gpx_par_nom.items()
+        if not any(nk in k or k in nk for nk in noms_connus)
+    ]
+    if autres_traces:
+        st.divider()
+        st.caption("Autres traces chargées")
+        for at in autres_traces:
+            st.write(f"• **{at['nom']}** : {at['km']:.1f} km")
