@@ -57,7 +57,7 @@ BINOMES_INFO = [
         "balises_ok": 31,
     },
     {
-        "nom": "Anne & Céline",
+        "nom": "Anne & Cécile",
         "score": "640 pts",
         "temps": "2:29:11",
         "classement": "156ème / 211 — 15ème féminine / 35",
@@ -75,7 +75,19 @@ BINOMES_INFO = [
 ]
 
 def normaliser_nom(texte):
-    return re.sub(r"[^a-z0-9]", "", texte.lower())
+    # Supprime accents et caractères spéciaux pour matcher facilement "Anne & Cécile" et "Anne_Celine"
+    replacements = {
+        "é": "e", "è": "e", "ê": "e", "ë": "e",
+        "à": "a", "â": "a", "ä": "a",
+        "î": "i", "ï": "i",
+        "ô": "o", "ö": "o",
+        "ù": "u", "û": "u", "ü": "u",
+        "ç": "c",
+    }
+    t = texte.lower()
+    for k, v in replacements.items():
+        t = t.replace(k, v)
+    return re.sub(r"[^a-z0-9]", "", t)
 
 def trouver_info_binome(nom_trace):
     cle_trace = normaliser_nom(nom_trace)
@@ -106,11 +118,20 @@ def formater_ecoule(secondes):
     m = (secondes % 3600) // 60
     return f"+{h:02d}h{m:02d}m"
 
+def distance_metres(lat1, lon1, lat2, lon2):
+    r = 6371000.0
+    p1 = math.radians(lat1)
+    p2 = math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+
 def analyser_temps_statique(gpx, vitesse_max_kmh=1.5, duree_min_arret_s=30):
     """
     Calcule le temps passé quasi immobile et retourne :
     - total_statique_s : cumul des arrêts >= duree_min_arret_s
-    - pauses : liste de (duree_s, secondes_depuis_debut) triée par durée décroissante
+    - pauses : liste de dicts {duree_s, ecoule_s, lat, lon} triée par durée décroissante
     """
     t_debut_trace = None
     for track in gpx.tracks:
@@ -128,6 +149,8 @@ def analyser_temps_statique(gpx, vitesse_max_kmh=1.5, duree_min_arret_s=30):
             pts = [p for p in segment.points if p.time is not None]
             arret_debut = None
             arret_duree = 0.0
+            arret_lat = None
+            arret_lon = None
 
             for i in range(1, len(pts)):
                 p_prev = pts[i - 1]
@@ -137,9 +160,11 @@ def analyser_temps_statique(gpx, vitesse_max_kmh=1.5, duree_min_arret_s=30):
                     if arret_duree >= duree_min_arret_s and arret_debut is not None and t_debut_trace is not None:
                         total_statique_s += arret_duree
                         ecoule_s = max(0.0, (arret_debut - t_debut_trace).total_seconds())
-                        pauses.append((arret_duree, ecoule_s))
+                        pauses.append({"duree_s": arret_duree, "ecoule_s": ecoule_s, "lat": arret_lat, "lon": arret_lon})
                     arret_debut = None
                     arret_duree = 0.0
+                    arret_lat = None
+                    arret_lon = None
                     continue
 
                 dist_m = p_prev.distance_2d(p_curr) or 0.0
@@ -148,22 +173,67 @@ def analyser_temps_statique(gpx, vitesse_max_kmh=1.5, duree_min_arret_s=30):
                 if vitesse_kmh <= vitesse_max_kmh:
                     if arret_debut is None:
                         arret_debut = p_prev.time
+                        arret_lat = p_prev.latitude
+                        arret_lon = p_prev.longitude
                     arret_duree += dt
                 else:
                     if arret_duree >= duree_min_arret_s and arret_debut is not None and t_debut_trace is not None:
                         total_statique_s += arret_duree
                         ecoule_s = max(0.0, (arret_debut - t_debut_trace).total_seconds())
-                        pauses.append((arret_duree, ecoule_s))
+                        pauses.append({"duree_s": arret_duree, "ecoule_s": ecoule_s, "lat": arret_lat, "lon": arret_lon})
                     arret_debut = None
                     arret_duree = 0.0
+                    arret_lat = None
+                    arret_lon = None
 
             if arret_duree >= duree_min_arret_s and arret_debut is not None and t_debut_trace is not None:
                 total_statique_s += arret_duree
                 ecoule_s = max(0.0, (arret_debut - t_debut_trace).total_seconds())
-                pauses.append((arret_duree, ecoule_s))
+                pauses.append({"duree_s": arret_duree, "ecoule_s": ecoule_s, "lat": arret_lat, "lon": arret_lon})
 
-    pauses.sort(key=lambda x: x[0], reverse=True)
+    pauses.sort(key=lambda x: x["duree_s"], reverse=True)
     return total_statique_s, pauses
+
+def regrouper_zones_arret(stats_par_nom, rayon_m=35.0, max_zones=12):
+    """Regroupe les arrêts proches (dans un rayon de rayon_m mètres) pour créer des repères cliquables."""
+    evenements = []
+    for _, info in stats_par_nom.items():
+        binome = trouver_info_binome(info["nom"])
+        libelle = binome["nom"] if binome else info["nom"]
+        for p in info["pauses"]:
+            if p["lat"] is not None and p["lon"] is not None:
+                evenements.append({
+                    "binome": libelle,
+                    "duree_s": p["duree_s"],
+                    "ecoule_s": p["ecoule_s"],
+                    "lat": p["lat"],
+                    "lon": p["lon"],
+                })
+
+    # On traite d'abord les pauses les plus longues
+    evenements.sort(key=lambda x: x["duree_s"], reverse=True)
+    zones = []
+
+    for ev in evenements:
+        zone_proche = None
+        for z in zones:
+            if distance_metres(ev["lat"], ev["lon"], z["lat"], z["lon"]) <= rayon_m:
+                zone_proche = z
+                break
+
+        if zone_proche is None:
+            zones.append({
+                "lat": ev["lat"],
+                "lon": ev["lon"],
+                "total_s": ev["duree_s"],
+                "par_binome": {ev["binome"]: [ev]},
+            })
+        else:
+            zone_proche["total_s"] += ev["duree_s"]
+            zone_proche["par_binome"].setdefault(ev["binome"], []).append(ev)
+
+    zones.sort(key=lambda z: z["total_s"], reverse=True)
+    return zones[:max_zones]
 
 # --- 1. BARRE LATÉRALE : TRACES DU CLUB ET OPTIONS ---
 st.sidebar.header("1. Traces GPX")
@@ -200,9 +270,10 @@ pas_echantillonnage = st.sidebar.slider(
 
 opacite = st.sidebar.slider("Opacité de la carte", 0.0, 1.0, 1.0, 0.05)
 
-with st.sidebar.expander("Détection temps statique", expanded=False):
+with st.sidebar.expander("Détection temps statique & zones", expanded=False):
     vitesse_seuil = st.slider("Vitesse max considérée immobile (km/h)", 0.5, 3.0, 1.5, 0.1)
     duree_min_pause = st.slider("Durée minimale d'un arrêt (secondes)", 15, 120, 30, 5)
+    rayon_zone_m = st.slider("Rayon de regroupement sur carte (m)", 15, 80, 35, 5)
 
 # --- RÉGLAGES DE CALAGE FIGÉS PAR DÉFAUT ---
 with st.sidebar.expander("Réglages de calage (Taille / Position / Rotation)", expanded=False):
@@ -351,6 +422,47 @@ if traces_a_charger:
             time_slider_drag_update=True,
         ).add_to(m)
 
+    # --- MARQUEURS CLIQUABLES DES ZONES D'ARRÊT ---
+    zones_arret = regrouper_zones_arret(stats_gpx_par_nom, rayon_m=rayon_zone_m, max_zones=12)
+    if zones_arret:
+        calque_arrets = folium.FeatureGroup(name="Zones d'arrêt (cliquer)")
+        for rang, z in enumerate(zones_arret, start=1):
+            lignes_html = []
+            # Trier les binômes présents sur ce point du plus long arrêt au plus court
+            items_tries = sorted(
+                z["par_binome"].items(),
+                key=lambda kv: sum(e["duree_s"] for e in kv[1]),
+                reverse=True,
+            )
+            for nom_b, evs in items_tries:
+                somme_b = sum(e["duree_s"] for e in evs)
+                moments = ", ".join(formater_ecoule(e["ecoule_s"]) for e in evs)
+                lignes_html.append(
+                    f"<li><b>{nom_b}</b> : {formater_duree(somme_b)} <small>({moments})</small></li>"
+                )
+
+            popup_html = (
+                f"<div style='min-width:190px'>"
+                f"<b>Zone d'arrêt #{rang}</b><br>"
+                f"<small>Cumul zone : {formater_duree(z['total_s'])}</small>"
+                f"<ul style='margin:6px 0 0 0;padding-left:16px'>{''.join(lignes_html)}</ul>"
+                f"</div>"
+            )
+
+            folium.CircleMarker(
+                location=[z["lat"], z["lon"]],
+                radius=9,
+                color="#111827",
+                weight=2,
+                fill=True,
+                fill_color="#facc15",
+                fill_opacity=0.9,
+                tooltip=f"Arrêt #{rang} ({formater_duree(z['total_s'])}) — cliquer",
+                popup=folium.Popup(popup_html, max_width=280),
+            ).add_to(calque_arrets)
+
+        calque_arrets.add_to(m)
+
 folium.LayerControl().add_to(m)
 
 # --- 4. AFFICHAGE PRINCIPAL : CARTE À GAUCHE, BINÔMES À DROITE ---
@@ -378,8 +490,8 @@ with col_droite:
             statique_txt = formater_duree(info_gpx["statique_s"])
             top_pauses = info_gpx["pauses"][:3]
             pauses_txt = ", ".join(
-                f"{formater_duree(dur)} @ {formater_ecoule(ecoule_s)}"
-                for dur, ecoule_s in top_pauses
+                f"{formater_duree(p['duree_s'])} @ {formater_ecoule(p['ecoule_s'])}"
+                for p in top_pauses
             )
         else:
             ratio_bal_km = "—"
