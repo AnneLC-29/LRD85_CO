@@ -17,12 +17,12 @@ st.title("Suivi de traces GPS - La Barre-de-Monts")
 # --- DONNÉES DES 7 BINÔMES ---
 BINOMES_INFO = [
     {
-        "nom": "Axelle_Mathieu",
+        "nom": "Axelle & Mathieu",
         "score": "980 pts",
         "temps": "2:23:07",
         "classement": "29ème / 211 — 3ème mixte / 49",
         "detail": "40 balises + 2×30 pts + 2×40 pts + 2 liaisons",
-        "balises_ok": 44,  # 40 normales + 2 tracées + 2 liaisons
+        "balises_ok": 44,
     },
     {
         "nom": "Simon & Tony",
@@ -57,7 +57,7 @@ BINOMES_INFO = [
         "balises_ok": 31,
     },
     {
-        "nom": "Anne_Céline",
+        "nom": "Anne & Céline",
         "score": "640 pts",
         "temps": "2:29:11",
         "classement": "156ème / 211 — 15ème féminine / 35",
@@ -90,6 +90,63 @@ def calculer_distance_km(gpx):
     if not total_metres or total_metres <= 0:
         total_metres = gpx.length_2d() or 0.0
     return total_metres / 1000.0
+
+def formater_duree(secondes):
+    secondes = max(0, int(round(secondes)))
+    h = secondes // 3600
+    m = (secondes % 3600) // 60
+    s = secondes % 60
+    if h > 0:
+        return f"{h}h{m:02d}m{s:02d}s"
+    return f"{m}m{s:02d}s"
+
+def analyser_temps_statique(gpx, vitesse_max_kmh=1.5, duree_min_arret_s=30):
+    """
+    Calcule le temps passé quasi immobile et retourne :
+    - total_statique_s : cumul des arrêts >= duree_min_arret_s
+    - pauses : liste des principaux arrêts triés par durée décroissante
+    """
+    total_statique_s = 0.0
+    pauses = []
+
+    for track in gpx.tracks:
+        for segment in track.segments:
+            pts = [p for p in segment.points if p.time is not None]
+            arret_debut = None
+            arret_duree = 0.0
+
+            for i in range(1, len(pts)):
+                p_prev = pts[i - 1]
+                p_curr = pts[i]
+                dt = (p_curr.time - p_prev.time).total_seconds()
+                if dt <= 0 or dt > 300:
+                    if arret_duree >= duree_min_arret_s:
+                        total_statique_s += arret_duree
+                        pauses.append((arret_duree, arret_debut))
+                    arret_debut = None
+                    arret_duree = 0.0
+                    continue
+
+                dist_m = p_prev.distance_2d(p_curr) or 0.0
+                vitesse_kmh = (dist_m / dt) * 3.6
+
+                if vitesse_kmh <= vitesse_max_kmh:
+                    if arret_debut is None:
+                        arret_debut = p_prev.time
+                    arret_duree += dt
+                else:
+                    if arret_duree >= duree_min_arret_s:
+                        total_statique_s += arret_duree
+                        pauses.append((arret_duree, arret_debut))
+                    arret_debut = None
+                    arret_duree = 0.0
+
+            if arret_duree >= duree_min_arret_s:
+                total_statique_s += arret_duree
+                pauses.append((arret_duree, arret_debut))
+
+    pauses.sort(key=lambda x: x[0], reverse=True)
+    return total_statique_s, pauses
 
 # --- 1. BARRE LATÉRALE : TRACES DU CLUB ET OPTIONS ---
 st.sidebar.header("1. Traces GPX")
@@ -125,6 +182,10 @@ pas_echantillonnage = st.sidebar.slider(
 )
 
 opacite = st.sidebar.slider("Opacité de la carte", 0.0, 1.0, 1.0, 0.05)
+
+with st.sidebar.expander("Détection temps statique", expanded=False):
+    vitesse_seuil = st.slider("Vitesse max considérée immobile (km/h)", 0.5, 3.0, 1.5, 0.1)
+    duree_min_pause = st.slider("Durée minimale d'un arrêt (secondes)", 15, 120, 30, 5)
 
 # --- RÉGLAGES DE CALAGE FIGÉS PAR DÉFAUT ---
 with st.sidebar.expander("Réglages de calage (Taille / Position / Rotation)", expanded=False):
@@ -196,9 +257,17 @@ if traces_a_charger:
             gpx = gpxpy.parse(source)
 
         km_parcourus = calculer_distance_km(gpx)
+        statique_s, pauses_liste = analyser_temps_statique(
+            gpx,
+            vitesse_max_kmh=vitesse_seuil,
+            duree_min_arret_s=duree_min_pause,
+        )
+
         stats_gpx_par_nom[normaliser_nom(nom_coureur)] = {
             "nom": nom_coureur,
             "km": km_parcourus,
+            "statique_s": statique_s,
+            "pauses": pauses_liste,
             "couleur": couleur,
         }
 
@@ -277,24 +346,33 @@ with col_droite:
     st.subheader("Classement & Ratios (7 binômes)")
     st.caption("40 balises + 2 à 30 pts + 2 à 40 pts + 2 liaisons à 20 pts")
 
-    # Associer les stats GPX trouvées aux binômes
-    km_par_binome = {}
+    gpx_par_binome = {}
     for cle_gpx, info_gpx in stats_gpx_par_nom.items():
         binome_match = trouver_info_binome(info_gpx["nom"])
         if binome_match:
-            km_par_binome[binome_match["nom"]] = info_gpx["km"]
+            gpx_par_binome[binome_match["nom"]] = info_gpx
 
     for b in BINOMES_INFO:
-        km = km_par_binome.get(b["nom"])
-        if km and km > 0:
+        info_gpx = gpx_par_binome.get(b["nom"])
+        if info_gpx and info_gpx["km"] > 0:
+            km = info_gpx["km"]
             ratio_bal_km = f"{b['balises_ok'] / km:.2f} bal/km"
             dist_txt = f"{km:.1f} km"
+            statique_txt = formater_duree(info_gpx["statique_s"])
+            top_pauses = info_gpx["pauses"][:3]
+            pauses_txt = ", ".join(
+                f"{formater_duree(dur)} ({dt_p.strftime('%H:%M')})"
+                for dur, dt_p in top_pauses
+                if dt_p
+            )
         else:
             ratio_bal_km = "—"
             dist_txt = "GPX à charger"
+            statique_txt = "—"
+            pauses_txt = ""
 
         with st.container(border=True):
-            c1, c2 = st.columns([1.6, 1])
+            c1, c2 = st.columns([1.55, 1.05])
             with c1:
                 st.markdown(f"**{b['nom']}**")
                 st.caption(b["classement"])
@@ -302,8 +380,9 @@ with col_droite:
                 st.markdown(f"**{b['score']}** · `{b['temps']}`")
                 st.caption(f"{dist_txt} · **{ratio_bal_km}**")
             st.caption(b["detail"])
+            if info_gpx:
+                st.caption(f"Temps statique : **{statique_txt}**" + (f" · Gros arrêts : {pauses_txt}" if pauses_txt else ""))
 
-    # Afficher aussi les éventuels fichiers GPX importés qui ne correspondent pas à un binôme de la liste
     noms_connus = {normaliser_nom(b["nom"]) for b in BINOMES_INFO}
     autres_traces = [
         v for k, v in stats_gpx_par_nom.items()
@@ -313,4 +392,4 @@ with col_droite:
         st.divider()
         st.caption("Autres traces chargées")
         for at in autres_traces:
-            st.write(f"• **{at['nom']}** : {at['km']:.1f} km")
+            st.write(f"• **{at['nom']}** : {at['km']:.1f} km · statique {formater_duree(at['statique_s'])}")
