@@ -30,7 +30,7 @@ COULEURS_7 = [
     "#059669",  # 3. Vert émeraude
     "#ea580c",  # 4. Orange
     "#7c3aed",  # 5. Violet
-    "#0891b2",  # 6. Cyan / Bleu clair
+    "#eab308",  # 6. Jaune
     "#db2777",  # 7. Rose / Magenta
 ]
 
@@ -231,7 +231,13 @@ def couleur_contraste_texte(hex_color):
     h = str(hex_color).lstrip("#")
     r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
     luminance = 0.299 * r + 0.587 * g + 0.114 * b
-    return "#111827" if luminance > 155 else "#ffffff"
+    return "#111827" if luminance > 140 else "#ffffff"
+
+def couleur_texte_encart(hex_color):
+    # Assombrit légèrement le jaune vif pour qu'il reste lisible sur fond blanc
+    if str(hex_color).lower() == "#eab308":
+        return "#a16207"
+    return hex_color
 
 def construire_tableau_balises(liste_binomes, couleurs_par_binome=None):
     couleurs_par_binome = couleurs_par_binome or {}
@@ -311,7 +317,7 @@ def charger_donnees_binomes(manche_id, fichier_upload=None):
     if not col_nom:
         return base
 
-    for idx_r, row in source_df.iterrows():
+    for _, row in source_df.iterrows():
         nom_val = str(row.get(col_nom, "")).strip()
         if not nom_val:
             continue
@@ -821,6 +827,7 @@ def rendu_onglet_manche(manche):
             for b in binomes_info:
                 info_gpx = gpx_par_binome.get(b["nom"])
                 coul_b = couleurs_par_binome.get(b["nom"], "#9ca3af")
+                txt_b = couleur_texte_encart(coul_b)
 
                 if info_gpx and info_gpx["km"] > 0:
                     km = info_gpx["km"]
@@ -855,7 +862,7 @@ def rendu_onglet_manche(manche):
                             f"<span style='display:inline-block;width:12px;height:12px;"
                             f"border-radius:50%;background:{coul_b};border:1px solid #111827;"
                             f"flex-shrink:0'></span>"
-                            f"<span style='font-weight:700;color:{coul_b}'>{b['nom']}</span>"
+                            f"<span style='font-weight:700;color:{txt_b}'>{b['nom']}</span>"
                             f"</div>",
                             unsafe_allow_html=True,
                         )
