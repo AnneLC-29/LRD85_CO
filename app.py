@@ -75,7 +75,6 @@ BINOMES_INFO = [
 ]
 
 def normaliser_nom(texte):
-    # Supprime accents et caractères spéciaux pour matcher facilement "Anne & Cécile" et "Anne_Celine"
     replacements = {
         "é": "e", "è": "e", "ê": "e", "ë": "e",
         "à": "a", "â": "a", "ä": "a",
@@ -103,6 +102,38 @@ def calculer_distance_km(gpx):
         total_metres = gpx.length_2d() or 0.0
     return total_metres / 1000.0
 
+def calculer_duree_trace_s(gpx):
+    t_min = None
+    t_max = None
+    for track in gpx.tracks:
+        for segment in track.segments:
+            for pt in segment.points:
+                if pt.time is not None:
+                    if t_min is None or pt.time < t_min:
+                        t_min = pt.time
+                    if t_max is None or pt.time > t_max:
+                        t_max = pt.time
+    if t_min and t_max and t_max > t_min:
+        return (t_max - t_min).total_seconds()
+    return 0.0
+
+def formater_allure_min_km(km, secondes):
+    if km <= 0 or secondes <= 0:
+        return "—"
+    sec_par_km = secondes / km
+    minutes = int(sec_par_km // 60)
+    rest_sec = int(round(sec_par_km % 60))
+    if rest_sec == 60:
+        minutes += 1
+        rest_sec = 0
+    return f"{minutes}'{rest_sec:02d}\"/km"
+
+def formater_vitesse_kmh(km, secondes):
+    if km <= 0 or secondes <= 0:
+        return "—"
+    vitesse = km / (secondes / 3600.0)
+    return f"{vitesse:.1f} km/h"
+
 def formater_duree(secondes):
     secondes = max(0, int(round(secondes)))
     h = secondes // 3600
@@ -128,11 +159,6 @@ def distance_metres(lat1, lon1, lat2, lon2):
     return 2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 def analyser_temps_statique(gpx, vitesse_max_kmh=1.5, duree_min_arret_s=30):
-    """
-    Calcule le temps passé quasi immobile et retourne :
-    - total_statique_s : cumul des arrêts >= duree_min_arret_s
-    - pauses : liste de dicts {duree_s, ecoule_s, lat, lon} triée par durée décroissante
-    """
     t_debut_trace = None
     for track in gpx.tracks:
         for segment in track.segments:
@@ -195,7 +221,6 @@ def analyser_temps_statique(gpx, vitesse_max_kmh=1.5, duree_min_arret_s=30):
     return total_statique_s, pauses
 
 def regrouper_zones_arret(stats_par_nom, rayon_m=35.0, max_zones=12):
-    """Regroupe les arrêts proches (dans un rayon de rayon_m mètres) pour créer des repères cliquables."""
     evenements = []
     for _, info in stats_par_nom.items():
         binome = trouver_info_binome(info["nom"])
@@ -210,7 +235,6 @@ def regrouper_zones_arret(stats_par_nom, rayon_m=35.0, max_zones=12):
                     "lon": p["lon"],
                 })
 
-    # On traite d'abord les pauses les plus longues
     evenements.sort(key=lambda x: x["duree_s"], reverse=True)
     zones = []
 
@@ -345,15 +369,19 @@ if traces_a_charger:
             gpx = gpxpy.parse(source)
 
         km_parcourus = calculer_distance_km(gpx)
+        duree_totale_s = calculer_duree_trace_s(gpx)
         statique_s, pauses_liste = analyser_temps_statique(
             gpx,
             vitesse_max_kmh=vitesse_seuil,
             duree_min_arret_s=duree_min_pause,
         )
+        temps_mouvement_s = max(1.0, duree_totale_s - statique_s) if duree_totale_s > 0 else 0.0
 
         stats_gpx_par_nom[normaliser_nom(nom_coureur)] = {
             "nom": nom_coureur,
             "km": km_parcourus,
+            "duree_totale_s": duree_totale_s,
+            "temps_mouvement_s": temps_mouvement_s,
             "statique_s": statique_s,
             "pauses": pauses_liste,
             "couleur": couleur,
@@ -422,13 +450,11 @@ if traces_a_charger:
             time_slider_drag_update=True,
         ).add_to(m)
 
-    # --- MARQUEURS CLIQUABLES DES ZONES D'ARRÊT ---
     zones_arret = regrouper_zones_arret(stats_gpx_par_nom, rayon_m=rayon_zone_m, max_zones=12)
     if zones_arret:
         calque_arrets = folium.FeatureGroup(name="Zones d'arrêt (cliquer)")
         for rang, z in enumerate(zones_arret, start=1):
             lignes_html = []
-            # Trier les binômes présents sur ce point du plus long arrêt au plus court
             items_tries = sorted(
                 z["par_binome"].items(),
                 key=lambda kv: sum(e["duree_s"] for e in kv[1]),
@@ -488,6 +514,12 @@ with col_droite:
             ratio_bal_km = f"{b['balises_ok'] / km:.2f} bal/km"
             dist_txt = f"{km:.1f} km"
             statique_txt = formater_duree(info_gpx["statique_s"])
+
+            vit_mvt_txt = formater_vitesse_kmh(km, info_gpx["temps_mouvement_s"])
+            all_mvt_txt = formater_allure_min_km(km, info_gpx["temps_mouvement_s"])
+            vit_glob_txt = formater_vitesse_kmh(km, info_gpx["duree_totale_s"])
+            all_glob_txt = formater_allure_min_km(km, info_gpx["duree_totale_s"])
+
             top_pauses = info_gpx["pauses"][:3]
             pauses_txt = ", ".join(
                 f"{formater_duree(p['duree_s'])} @ {formater_ecoule(p['ecoule_s'])}"
@@ -497,6 +529,10 @@ with col_droite:
             ratio_bal_km = "—"
             dist_txt = "GPX à charger"
             statique_txt = "—"
+            vit_mvt_txt = "—"
+            all_mvt_txt = "—"
+            vit_glob_txt = "—"
+            all_glob_txt = "—"
             pauses_txt = ""
 
         with st.container(border=True):
@@ -509,6 +545,10 @@ with col_droite:
                 st.caption(f"{dist_txt} · **{ratio_bal_km}**")
             st.caption(b["detail"])
             if info_gpx:
+                st.caption(
+                    f"Mouvement : **{vit_mvt_txt}** (**{all_mvt_txt}**) · "
+                    f"Global : {vit_glob_txt} ({all_glob_txt})"
+                )
                 st.caption(
                     f"Temps statique : **{statique_txt}**"
                     + (f" · Arrêts : {pauses_txt}" if pauses_txt else "")
@@ -523,4 +563,6 @@ with col_droite:
         st.divider()
         st.caption("Autres traces chargées")
         for at in autres_traces:
-            st.write(f"• **{at['nom']}** : {at['km']:.1f} km · statique {formater_duree(at['statique_s'])}")
+            vit_m = formater_vitesse_kmh(at["km"], at["temps_mouvement_s"])
+            all_m = formater_allure_min_km(at["km"], at["temps_mouvement_s"])
+            st.write(f"• **{at['nom']}** : {at['km']:.1f} km · {vit_m} ({all_m}) · statique {formater_duree(at['statique_s'])}")
