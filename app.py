@@ -111,7 +111,7 @@ BINOMES_M2_DEFAUT = [
         ),
     },
     {
-        "nom": "François_Jean-François",
+        "nom": "François & Jean-François",
         "score": "790 pts",
         "temps": "2:28:53",
         "classement": "100ème / 211",
@@ -202,7 +202,16 @@ def formater_ordre_balises(val):
     morceaux = eclater_balises(val)
     return " → ".join(morceaux)
 
-def construire_tableau_balises(liste_binomes):
+def couleur_contraste_texte(hex_color):
+    if not hex_color or not str(hex_color).startswith("#") or len(str(hex_color)) != 7:
+        return "#111827"
+    h = str(hex_color).lstrip("#")
+    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    luminance = 0.299 * r + 0.587 * g + 0.114 * b
+    return "#111827" if luminance > 155 else "#ffffff"
+
+def construire_tableau_balises(liste_binomes, couleurs_par_binome=None):
+    couleurs_par_binome = couleurs_par_binome or {}
     sequences = {b["nom"]: eclater_balises(b.get("ordre_balises", "")) for b in liste_binomes}
     max_len = max((len(seq) for seq in sequences.values()), default=0)
     if max_len == 0:
@@ -217,7 +226,20 @@ def construire_tableau_balises(liste_binomes):
         lignes.append(ligne)
 
     df = pd.DataFrame(lignes)
-    return df.set_index("Binôme")
+
+    def styler_binome(row):
+        nom_b = row["Binôme"]
+        coul = couleurs_par_binome.get(nom_b)
+        styles = [""] * len(row)
+        if coul:
+            txt_coul = couleur_contraste_texte(coul)
+            styles[0] = (
+                f"background-color: {coul}; color: {txt_coul}; "
+                f"font-weight: 700; border-left: 4px solid {coul};"
+            )
+        return styles
+
+    return df.style.apply(styler_binome, axis=1).hide(axis="index")
 
 def charger_donnees_binomes(manche_id, fichier_upload=None):
     if manche_id == "m1":
@@ -736,6 +758,21 @@ def rendu_onglet_manche(manche):
 
     folium.LayerControl().add_to(m)
 
+    # Associer les stats GPX et couleurs aux binômes
+    gpx_par_binome = {}
+    for cle_gpx, info_gpx in stats_gpx_par_nom.items():
+        binome_match = trouver_info_binome(info_gpx["nom"], binomes_info)
+        if binome_match:
+            gpx_par_binome[binome_match["nom"]] = info_gpx
+
+    couleurs_par_binome = {}
+    for idx_b, b in enumerate(binomes_info):
+        info_gpx = gpx_par_binome.get(b["nom"])
+        if info_gpx and info_gpx.get("couleur"):
+            couleurs_par_binome[b["nom"]] = info_gpx["couleur"]
+        elif traces_a_charger:
+            couleurs_par_binome[b["nom"]] = couleurs_defaut[idx_b % len(couleurs_defaut)]
+
     col_carte, col_droite = st.columns([2.2, 1.1])
 
     with col_carte:
@@ -743,9 +780,9 @@ def rendu_onglet_manche(manche):
 
         with st.container(border=True):
             st.subheader("Enchaînement des balises par binôme")
-            df_balises = construire_tableau_balises(binomes_info)
-            if df_balises is not None:
-                st.dataframe(df_balises, use_container_width=True)
+            st_balises = construire_tableau_balises(binomes_info, couleurs_par_binome)
+            if st_balises is not None:
+                st.dataframe(st_balises, width="stretch")
             elif binomes_info:
                 st.caption("Aucune séquence de balises renseignée pour cette manche.")
             else:
@@ -756,15 +793,11 @@ def rendu_onglet_manche(manche):
         if m_id == "m2":
             st.caption("40 balises + 2 à 30 pts + 2 à 40 pts + 2 liaisons à 20 pts")
 
-        gpx_par_binome = {}
-        for cle_gpx, info_gpx in stats_gpx_par_nom.items():
-            binome_match = trouver_info_binome(info_gpx["nom"], binomes_info)
-            if binome_match:
-                gpx_par_binome[binome_match["nom"]] = info_gpx
-
         if binomes_info:
             for b in binomes_info:
                 info_gpx = gpx_par_binome.get(b["nom"])
+                coul_b = couleurs_par_binome.get(b["nom"], "#9ca3af")
+
                 if info_gpx and info_gpx["km"] > 0:
                     km = info_gpx["km"]
                     bal_ok = b.get("balises_ok", 0) or 0
@@ -793,7 +826,15 @@ def rendu_onglet_manche(manche):
                 with st.container(border=True):
                     c1, c2 = st.columns([1.55, 1.05])
                     with c1:
-                        st.markdown(f"**{b['nom']}**")
+                        st.markdown(
+                            f"<div style='display:flex;align-items:center;gap:8px'>"
+                            f"<span style='display:inline-block;width:12px;height:12px;"
+                            f"border-radius:50%;background:{coul_b};border:1px solid #111827;"
+                            f"flex-shrink:0'></span>"
+                            f"<span style='font-weight:700;color:{coul_b}'>{b['nom']}</span>"
+                            f"</div>",
+                            unsafe_allow_html=True,
+                        )
                         if b.get("classement"):
                             st.caption(b["classement"])
                     with c2:
