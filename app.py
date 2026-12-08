@@ -16,11 +16,11 @@ st.set_page_config(page_title="Challenge Vendée Orientation — 6 Manches", lay
 st.title("Suivi GPS & Débriefing — Challenge Vendée Orientation")
 
 MANCHES = [
-    {"id": "m1", "num": 1, "label": "Manche 1 · 18 Oct. (RAID LANDES)", "lieu": "La Caffinière / Montaigu — CVO #1 by RAID LANDES"},
+    {"id": "m1", "num": 1, "label": "Manche 1 · 18 Oct. (RAID LANDES)", "lieu": "La Caffinière / La Chausselière — CVO #1 by RAID LANDES"},
     {"id": "m2", "num": 2, "label": "Manche 2 · 06 Déc. (CAP À L'OUEST)", "lieu": "La Barre-de-Monts / Fromentine — CVO #2 by CAP A L'OUEST"},
     {"id": "m3", "num": 3, "label": "Manche 3 · 17 Janv. (RVP)", "lieu": "CVO #3 by RVP"},
     {"id": "m4", "num": 4, "label": "Manche 4 · 31 Janv. (RAID'YON)", "lieu": "CVO #4 by RAID'YON"},
-    {"id": "m5", "num": "m5", "label": "Manche 5 · 14 Févr. (RAIDS DINGUES 85)", "lieu": "CVO #5 by LES RAIDS DINGUES 85"},
+    {"id": "m5", "num": 5, "label": "Manche 5 · 14 Févr. (RAIDS DINGUES 85)", "lieu": "CVO #5 by LES RAIDS DINGUES 85"},
     {"id": "m6", "num": 6, "label": "Manche 6 · 07 Mars (CHANTONNAY RAID)", "lieu": "CVO #6 by CHANTONNAY RAID"},
 ]
 
@@ -670,22 +670,22 @@ def rendu_onglet_manche(manche):
 
     with st.expander("Réglages de calage & détection d'arrêts", expanded=False):
         rc1, rc2, rc3, rc4, rc5 = st.columns(5)
-        def_w = 3180 if m_id == "m2" else 2800
+        def_w = 3180 if m_id == "m2" else 3000
         def_ev = 98.50 if m_id == "m2" else 100.0
         def_ang = 2.50 if m_id == "m2" else 0.0
         def_ns = 55 if m_id == "m2" else 0
         def_eo = 35 if m_id == "m2" else 0
 
         with rc1:
-            largeur_metres = st.slider("Largeur (m)", 1500, 4500, def_w, 10, key=f"w_{m_id}")
+            largeur_metres = st.slider("Largeur (m)", 800, 8000, def_w, 20, key=f"w_{m_id}")
         with rc2:
-            etirement_v = st.slider("Étirement V (%)", 90.0, 110.0, def_ev, 0.5, key=f"ev_{m_id}")
+            etirement_v = st.slider("Étirement V (%)", 70.0, 130.0, def_ev, 0.5, key=f"ev_{m_id}")
         with rc3:
-            angle = st.slider("Rotation (°)", -20.0, 20.0, def_ang, 0.5, key=f"ang_{m_id}")
+            angle = st.slider("Rotation (°)", -45.0, 45.0, def_ang, 0.5, key=f"ang_{m_id}")
         with rc4:
-            decalage_ns = st.slider("Nord / Sud (m)", -1000, 1000, def_ns, 5, key=f"ns_{m_id}")
+            decalage_ns = st.slider("Nord / Sud (m)", -3000, 3000, def_ns, 10, key=f"ns_{m_id}")
         with rc5:
-            decalage_eo = st.slider("Est / Ouest (m)", -1000, 1000, def_eo, 5, key=f"eo_{m_id}")
+            decalage_eo = st.slider("Est / Ouest (m)", -3000, 3000, def_eo, 10, key=f"eo_{m_id}")
 
         dc1, dc2 = st.columns(2)
         with dc1:
@@ -693,7 +693,6 @@ def rendu_onglet_manche(manche):
         with dc2:
             rayon_zone_m = st.slider("Rayon regroupement zones (m)", 15, 80, 35, 5, key=f"ray_{m_id}")
 
-    # La Caffinière (sud-est de Montaigu / Saint-Georges-de-Montaigu) pour m1, Fromentine pour m2
     if m_id == "m1":
         ref_lat, ref_lon = 46.94350, -1.24620
     elif m_id == "m2":
