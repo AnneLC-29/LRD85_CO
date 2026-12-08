@@ -15,8 +15,63 @@ import re
 st.set_page_config(page_title="Challenge Vendée Orientation — 6 Manches", layout="wide")
 st.title("Suivi GPS & Débriefing — Challenge Vendée Orientation")
 
+# --- STYLES COULEURS PAR ONGLET (MANCHES 1 À 6) ---
+st.markdown(
+    """
+    <style>
+    div[data-baseweb="tab-list"] {
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+    button[data-baseweb="tab"] {
+        border-radius: 10px 10px 0 0 !important;
+        padding: 8px 14px !important;
+        font-weight: 600 !important;
+        border: 1px solid rgba(17, 24, 39, 0.12) !important;
+        transition: transform 0.12s ease, box-shadow 0.12s ease !important;
+    }
+    button[data-baseweb="tab"]:nth-child(1) {
+        background-color: #ffe4e6 !important;
+        color: #9f1239 !important;
+        border-bottom: 3px solid #e11d48 !important;
+    }
+    button[data-baseweb="tab"]:nth-child(2) {
+        background-color: #dbeafe !important;
+        color: #1e40af !important;
+        border-bottom: 3px solid #2563eb !important;
+    }
+    button[data-baseweb="tab"]:nth-child(3) {
+        background-color: #d1fae5 !important;
+        color: #065f46 !important;
+        border-bottom: 3px solid #059669 !important;
+    }
+    button[data-baseweb="tab"]:nth-child(4) {
+        background-color: #ffedd5 !important;
+        color: #9a3412 !important;
+        border-bottom: 3px solid #ea580c !important;
+    }
+    button[data-baseweb="tab"]:nth-child(5) {
+        background-color: #ede9fe !important;
+        color: #5b21b6 !important;
+        border-bottom: 3px solid #7c3aed !important;
+    }
+    button[data-baseweb="tab"]:nth-child(6) {
+        background-color: #fef9c3 !important;
+        color: #854d0e !important;
+        border-bottom: 3px solid #ca8a04 !important;
+    }
+    button[data-baseweb="tab"][aria-selected="true"] {
+        box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.08) !important;
+        transform: translateY(-2px) !important;
+        outline: 2px solid rgba(17, 24, 39, 0.25) !important;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 MANCHES = [
-    {"id": "m1", "num": 1, "label": "Manche 1 · 18 Oct. (RAID LANDES)", "lieu": "La Caffinière / La Chausselière — CVO #1 by RAID LANDES"},
+    {"id": "m1", "num": 1, "label": "Manche 1 · 18 Oct. (RAID LANDES)", "lieu": "La Guyonnière / La Chausselière — CVO #1 by RAID LANDES"},
     {"id": "m2", "num": 2, "label": "Manche 2 · 06 Déc. (CAP À L'OUEST)", "lieu": "La Barre-de-Monts / Fromentine — CVO #2 by CAP A L'OUEST"},
     {"id": "m3", "num": 3, "label": "Manche 3 · 17 Janv. (RVP)", "lieu": "CVO #3 by RVP"},
     {"id": "m4", "num": 4, "label": "Manche 4 · 31 Janv. (RAID'YON)", "lieu": "CVO #4 by RAID'YON"},
@@ -670,22 +725,22 @@ def rendu_onglet_manche(manche):
 
     with st.expander("Réglages de calage & détection d'arrêts", expanded=False):
         rc1, rc2, rc3, rc4, rc5 = st.columns(5)
-        def_w = 3180 if m_id == "m2" else 3000
+        def_w = 3180 if m_id == "m2" else 3400
         def_ev = 98.50 if m_id == "m2" else 100.0
         def_ang = 2.50 if m_id == "m2" else 0.0
         def_ns = 55 if m_id == "m2" else 0
         def_eo = 35 if m_id == "m2" else 0
 
         with rc1:
-            largeur_metres = st.slider("Largeur (m)", 800, 8000, def_w, 20, key=f"w_{m_id}")
+            largeur_metres = st.slider("Largeur (m)", 800, 12000, def_w, 20, key=f"w_{m_id}")
         with rc2:
             etirement_v = st.slider("Étirement V (%)", 70.0, 130.0, def_ev, 0.5, key=f"ev_{m_id}")
         with rc3:
             angle = st.slider("Rotation (°)", -45.0, 45.0, def_ang, 0.5, key=f"ang_{m_id}")
         with rc4:
-            decalage_ns = st.slider("Nord / Sud (m)", -3000, 3000, def_ns, 10, key=f"ns_{m_id}")
+            decalage_ns = st.slider("Nord / Sud (m)", -6000, 6000, def_ns, 20, key=f"ns_{m_id}")
         with rc5:
-            decalage_eo = st.slider("Est / Ouest (m)", -3000, 3000, def_eo, 10, key=f"eo_{m_id}")
+            decalage_eo = st.slider("Est / Ouest (m)", -6000, 6000, def_eo, 20, key=f"eo_{m_id}")
 
         dc1, dc2 = st.columns(2)
         with dc1:
@@ -693,12 +748,13 @@ def rendu_onglet_manche(manche):
         with dc2:
             rayon_zone_m = st.slider("Rayon regroupement zones (m)", 15, 80, 35, 5, key=f"ray_{m_id}")
 
+    # Remonté vers La Guyonnière / La Chausselière pour m1, Fromentine pour m2
     if m_id == "m1":
-        ref_lat, ref_lon = 46.94350, -1.24620
+        ref_lat, ref_lon = 46.95450, -1.24620
     elif m_id == "m2":
         ref_lat, ref_lon = 46.88450, -2.13850
     else:
-        ref_lat, ref_lon = 46.94350, -1.24620
+        ref_lat, ref_lon = 46.95450, -1.24620
 
     m_par_deg_lat = 111320.0
     m_par_deg_lon = 111320.0 * math.cos(math.radians(ref_lat))
