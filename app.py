@@ -746,11 +746,12 @@ def rendu_onglet_manche(manche):
 
     with st.expander("Réglages de calage & détection d'arrêts", expanded=False):
         rc1, rc2, rc3, rc4, rc5 = st.columns(5)
-        def_w = 3180 if m_id == "m2" else 3400
-        def_ev = 98.50 if m_id == "m2" else 82.0
-        def_ang = 2.50 if m_id == "m2" else 0.0
-        def_ns = 55 if m_id == "m2" else 0
-        def_eo = 35 if m_id == "m2" else 0
+        if m_id == "m1":
+            def_w, def_ev, def_ang, def_ns, def_eo = 2420, 93.50, 4.00, -920, -80
+        elif m_id == "m2":
+            def_w, def_ev, def_ang, def_ns, def_eo = 3180, 98.50, 2.50, 55, 35
+        else:
+            def_w, def_ev, def_ang, def_ns, def_eo = 3000, 100.0, 0.0, 0, 0
 
         with rc1:
             largeur_metres = st.slider("Largeur (m)", 800, 12000, def_w, 20, key=f"w_{m_id}")
@@ -798,7 +799,6 @@ def rendu_onglet_manche(manche):
         hauteur_base = largeur_metres * ratio_image
         hauteur_metres = hauteur_base * (etirement_v / 100.0)
 
-        # Si on réduit l'étirement vertical tout en gardant le haut fixe, on remonte le centre de (H_base - H_new)/2
         centre_lat_ajuste = centre_lat
         if ancrer_haut:
             delta_h_m = (hauteur_base - hauteur_metres) / 2.0
