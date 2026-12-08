@@ -16,12 +16,12 @@ st.set_page_config(page_title="Challenge Vendée Orientation — 6 Manches", lay
 st.title("Suivi GPS & Débriefing — Challenge Vendée Orientation")
 
 MANCHES = [
-    {"id": "m1", "label": "Manche 1 · 18 Oct. (RAID LANDES)", "lieu": "Montaigu — CVO #1 by RAID LANDES"},
-    {"id": "m2", "label": "Manche 2 · 06 Déc. (CAP À L'OUEST)", "lieu": "La Barre-de-Monts / Fromentine — CVO #2 by CAP A L'OUEST"},
-    {"id": "m3", "label": "Manche 3 · 17 Janv. (RVP)", "lieu": "CVO #3 by RVP"},
-    {"id": "m4", "label": "Manche 4 · 31 Janv. (RAID'YON)", "lieu": "CVO #4 by RAID'YON"},
-    {"id": "m5", "label": "Manche 5 · 14 Févr. (RAIDS DINGUES 85)", "lieu": "CVO #5 by LES RAIDS DINGUES 85"},
-    {"id": "m6", "label": "Manche 6 · 07 Mars (CHANTONNAY RAID)", "lieu": "CVO #6 by CHANTONNAY RAID"},
+    {"id": "m1", "num": 1, "label": "Manche 1 · 18 Oct. (RAID LANDES)", "lieu": "Montaigu — CVO #1 by RAID LANDES"},
+    {"id": "m2", "num": 2, "label": "Manche 2 · 06 Déc. (CAP À L'OUEST)", "lieu": "La Barre-de-Monts / Fromentine — CVO #2 by CAP A L'OUEST"},
+    {"id": "m3", "num": 3, "label": "Manche 3 · 17 Janv. (RVP)", "lieu": "CVO #3 by RVP"},
+    {"id": "m4", "num": 4, "label": "Manche 4 · 31 Janv. (RAID'YON)", "lieu": "CVO #4 by RAID'YON"},
+    {"id": "m5", "num": 5, "label": "Manche 5 · 14 Févr. (RAIDS DINGUES 85)", "lieu": "CVO #5 by LES RAIDS DINGUES 85"},
+    {"id": "m6", "num": 6, "label": "Manche 6 · 07 Mars (CHANTONNAY RAID)", "lieu": "CVO #6 by CHANTONNAY RAID"},
 ]
 
 COULEURS_7 = [
@@ -36,64 +36,85 @@ COULEURS_7 = [
 
 BINOMES_M1_DEFAUT = [
     {
-        "nom": "Anne & Nadine (AN)",
-        "couleur": COULEURS_7[0],
-        "score": "—",
-        "temps": "—",
-        "classement": "CHEVOLEAU Anne · BRUNOT Nadine",
-        "detail": "",
-        "balises_ok": 0,
-        "ordre_balises": "",
-    },
-    {
-        "nom": "Christophe & Grégory (CG)",
+        "nom": "Simon & Tony",
         "couleur": COULEURS_7[1],
-        "score": "—",
-        "temps": "—",
-        "classement": "AUBRY Christophe · BONNIN Grégory",
-        "detail": "",
-        "balises_ok": 0,
-        "ordre_balises": "",
+        "score": "815 pts",
+        "temps": "01:54:28",
+        "classement": "46ème · BLUTEAU SIMON · WARD TONY",
+        "detail": "31 balises + liaison + 38 / 35 (azimuth)",
+        "balises_ok": 32,
+        "ordre_balises": (
+            "20 → 13 → 30 → 25 → 33 → 32 → 1 → 2 → 3 → 4 → 5 → 27 → 8 → 15 → "
+            "14 → 23 → 31 → 21 → 38 → 19 → 18 → 22 → 26 → 12 → 11 → 34 → 6 → "
+            "9 → 32 → 28 → 35 → 10"
+        ),
     },
     {
-        "nom": "Gaëtan & Ludovic (GL)",
-        "couleur": COULEURS_7[2],
-        "score": "—",
-        "temps": "—",
-        "classement": "BAUDRY Gaëtan · JANVIER Ludovic",
-        "detail": "",
-        "balises_ok": 0,
-        "ordre_balises": "",
-    },
-    {
-        "nom": "Julie & Jean-François (JJF)",
-        "couleur": COULEURS_7[3],
-        "score": "—",
-        "temps": "—",
-        "classement": "BAUDRY Julie · COUE Jean-Francois",
-        "detail": "",
-        "balises_ok": 0,
-        "ordre_balises": "",
-    },
-    {
-        "nom": "Mathieu & Stéphane (MS)",
+        "nom": "Christophe & Grégory",
         "couleur": COULEURS_7[4],
-        "score": "—",
-        "temps": "—",
-        "classement": "BOBIN Mathieu · RENAUD Stéphane",
-        "detail": "",
-        "balises_ok": 0,
-        "ordre_balises": "",
+        "score": "810 pts",
+        "temps": "01:53:54",
+        "classement": "48ème · BONNIN GREGORY · AUBRY CHRISTOPHE",
+        "detail": "32 balises sans liaison + 37 / 35",
+        "balises_ok": 32,
+        "ordre_balises": (
+            "20 → 13 → 30 → 25 → 33 → 8 → 27 → 5 → 23 → 14 → 31 → 21 → 4 → "
+            "19 → 18 → 16 → 26 → 22 → 12 → 15 → 11 → 3 → 34 → 29 → 37 → 2 → "
+            "24 → 6 → 32 → 28 → 35 → 10"
+        ),
     },
     {
-        "nom": "Simon & ? (S?)",
+        "nom": "Julie & Jean-François",
+        "couleur": COULEURS_7[2],
+        "score": "700 pts",
+        "temps": "01:45:43",
+        "classement": "107ème — Mixt : 23 · BAUDRY JULIE · COUE JEAN FRANCOIS",
+        "detail": "28 balises sans liaison",
+        "balises_ok": 28,
+        "ordre_balises": (
+            "20 → 13 → 25 → 30 → 33 → 8 → 27 → 5 → 23 → 31 → 21 → 4 → 19 → "
+            "18 → 22 → 26 → 12 → 15 → 11 → 3 → 34 → 6 → 24 → 9 → 1 → 32 → "
+            "28 → 10"
+        ),
+    },
+    {
+        "nom": "Mathieu & Stéphane",
+        "couleur": COULEURS_7[3],
+        "score": "685 pts",
+        "temps": "02:00:13",
+        "classement": "111ème · RENAUD STEPHANE · BOBIN MATHIEU",
+        "detail": "28 balises (dt 1 leurre ?) + liaison + 37",
+        "balises_ok": 28,
+        "ordre_balises": (
+            "20 → 13 → 30 → 25 → 33 → 32 → 9 → 1 → 2 → 3 → 4 → 5 → 27 → 8 → "
+            "15 → 14 → 23 → 31 → 22 → 45 → 26 → 16 → 12 → 7 → 29 → 37 → 24 → 6"
+        ),
+    },
+    {
+        "nom": "Gaëtan & Ludovic",
         "couleur": COULEURS_7[5],
-        "score": "—",
-        "temps": "—",
-        "classement": "BLUTEAU Simon",
-        "detail": "",
-        "balises_ok": 0,
-        "ordre_balises": "",
+        "score": "660 pts",
+        "temps": "01:59:55",
+        "classement": "120ème · BAUDRY GAETAN · JANVIER LUDOVIC",
+        "detail": "25 balises + liaison + 37",
+        "balises_ok": 26,
+        "ordre_balises": (
+            "10 → 28 → 32 → 1 → 2 → 3 → 4 → 5 → 8 → 27 → 15 → 14 → 23 → 31 → "
+            "21 → 19 → 18 → 16 → 22 → 26 → 12 → 7 → 29 → 37 → 6"
+        ),
+    },
+    {
+        "nom": "Anne & Nadine",
+        "couleur": COULEURS_7[6],
+        "score": "580 pts",
+        "temps": "01:51:34",
+        "classement": "149ème — Fém : 13 · CHEVOLEAU ANNE · BRUNOT NADINE",
+        "detail": "23 balises + 36",
+        "balises_ok": 23,
+        "ordre_balises": (
+            "10 → 28 → 32 → 1 → 9 → 6 → 24 → 34 → 3 → 11 → 15 → 14 → 23 → "
+            "31 → 5 → 27 → 8 → 33 → 25 → 30 → 36 → 13 → 20"
+        ),
     },
 ]
 
@@ -199,6 +220,18 @@ BINOMES_M2_DEFAUT = [
     },
 ]
 
+def extraire_num_cvo(nom_fichier):
+    """Détecte un préfixe CVO_1, CVO_2, CVO_3... en début de nom de fichier."""
+    m = re.match(r"^cvo[_\-\s]*([1-6])(?:[_\-\s]|$)", str(nom_fichier).strip().lower())
+    return int(m.group(1)) if m else None
+
+def nettoyer_nom_trace(nom_fichier):
+    """Retire le préfixe CVO_1_ / CVO_2_ / etc. pour faciliter le matching et l'affichage."""
+    base = os.path.basename(str(nom_fichier))
+    sans_ext = re.sub(r"\.gpx$", "", base, flags=re.IGNORECASE)
+    nettoye = re.sub(r"^cvo[_\-\s]*[1-6][_\-\s]*", "", sans_ext, flags=re.IGNORECASE).strip(" _-")
+    return nettoye if nettoye else sans_ext
+
 def normaliser_nom(texte):
     replacements = {
         "é": "e", "è": "e", "ê": "e", "ë": "e",
@@ -209,6 +242,7 @@ def normaliser_nom(texte):
         "ç": "c",
     }
     t = str(texte).lower()
+    t = re.sub(r"^cvo[_\-\s]*[1-6][_\-\s]*", "", t)
     for k, v in replacements.items():
         t = t.replace(k, v)
     return re.sub(r"[^a-z0-9]", "", t)
@@ -234,7 +268,6 @@ def couleur_contraste_texte(hex_color):
     return "#111827" if luminance > 140 else "#ffffff"
 
 def couleur_texte_encart(hex_color):
-    # Assombrit légèrement le jaune vif pour qu'il reste lisible sur fond blanc
     if str(hex_color).lower() == "#eab308":
         return "#a16207"
     return hex_color
@@ -541,31 +574,67 @@ def charger_carte_tournee(chemin_image, degres):
     return np.array(img_rot)
 
 def trouver_fichier_carte(manche_id):
-    candidats = [f"Carte_{manche_id}.jpeg", f"Carte_{manche_id}.jpg", f"Carte_{manche_id}.png"]
-    if manche_id == "m2":
-        candidats += ["Carte.jpeg", "Carte.jpg", "Carte.png"]
+    if manche_id == "m1":
+        candidats = [
+            "Carte_CVO_1.jpeg",
+            "Carte_CVO_1.jpg",
+            "Carte_m1.jpeg",
+            "Carte_m1.jpg",
+            "Carte_m1.png",
+            "m1/Carte_CVO_1.jpeg",
+            "m1/Carte_m1.jpeg",
+            "m1/Carte.jpeg",
+        ]
+    elif manche_id == "m2":
+        candidats = [
+            "Carte_CVO_2.jpeg",
+            "Carte_CVO_2.jpg",
+            "Carte.jpeg",
+            "Carte.jpg",
+            "Carte.png",
+            "Carte_m2.jpeg",
+            "Carte_m2.jpg",
+        ]
+    else:
+        candidats = [
+            f"Carte_CVO_{manche_id[-1]}.jpeg",
+            f"Carte_{manche_id}.jpeg",
+            f"Carte_{manche_id}.jpg",
+            f"Carte_{manche_id}.png",
+        ]
+
     for c in candidats:
         if os.path.exists(c):
             return c
     return None
 
+def lister_gpx_pour_manche(manche_num, manche_id):
+    """Récupère les GPX locaux correspondant à la manche (préfixe CVO_1 / CVO_2... ou dossier)."""
+    tous_gpx = sorted(set(glob.glob("*.gpx") + glob.glob("traces/*.gpx") + glob.glob(f"{manche_id}/*.gpx") + glob.glob(f"traces/{manche_id}/*.gpx")))
+    selection = []
+    for chemin in tous_gpx:
+        nom_base = os.path.basename(chemin)
+        num_cvo = extraire_num_cvo(nom_base)
+        dans_dossier = os.path.dirname(chemin).endswith(manche_id)
+        if num_cvo == manche_num or (num_cvo is None and dans_dossier):
+            selection.append(chemin)
+    return selection
+
 def rendu_onglet_manche(manche):
     m_id = manche["id"]
+    m_num = manche["num"]
     st.caption(manche["lieu"])
 
-    with st.sidebar.expander(f"Données & GPX — {manche['label']}", expanded=(m_id == "m2")):
+    fichiers_locaux = lister_gpx_pour_manche(m_num, m_id)
+
+    with st.sidebar.expander(f"Données & GPX — {manche['label']}", expanded=(m_id in ["m1", "m2"])):
         fichier_donnees_upload = st.file_uploader(
             "Fichier balises / résultats (CSV ou XLSX)",
             type=["csv", "xlsx", "xls"],
             key=f"data_{m_id}",
         )
-        fichiers_locaux = sorted(
-            glob.glob(f"{m_id}/*.gpx")
-            + glob.glob(f"traces/{m_id}/*.gpx")
-            + ([p for p in glob.glob("*.gpx") + glob.glob("traces/*.gpx") if not os.path.dirname(p).endswith(("m1", "m3", "m4", "m5", "m6"))] if m_id == "m2" else [])
-        )
         fichiers_upload = st.file_uploader(
-            "Importer des traces .gpx",
+            f"Importer des traces .gpx (CVO_{m_num}_...)",
             type=["gpx"],
             accept_multiple_files=True,
             key=f"gpx_{m_id}",
@@ -576,13 +645,14 @@ def rendu_onglet_manche(manche):
     traces_a_charger = []
     if fichiers_locaux:
         for chemin in fichiers_locaux:
-            nom = os.path.basename(chemin).replace(".gpx", "")
-            if st.sidebar.checkbox(f"[{m_id.upper()}] {nom}", value=(m_id == "m2"), key=f"chk_{m_id}_{chemin}"):
-                traces_a_charger.append(("local", nom, chemin))
+            nom_affiche = nettoyer_nom_trace(chemin)
+            if st.sidebar.checkbox(f"[CVO_{m_num}] {nom_affiche}", value=(m_id == "m2"), key=f"chk_{m_id}_{chemin}"):
+                traces_a_charger.append(("local", nom_affiche, chemin))
 
     if fichiers_upload:
         for f in fichiers_upload:
-            traces_a_charger.append(("upload", f.name.replace(".gpx", ""), f))
+            nom_affiche = nettoyer_nom_trace(f.name)
+            traces_a_charger.append(("upload", nom_affiche, f))
 
     c_opt1, c_opt2, c_opt3, c_opt4 = st.columns([1.2, 1.3, 1.3, 1.2])
     with c_opt1:
@@ -619,8 +689,8 @@ def rendu_onglet_manche(manche):
         with dc2:
             rayon_zone_m = st.slider("Rayon regroupement zones (m)", 15, 80, 35, 5, key=f"ray_{m_id}")
 
-    ref_lat = 46.88450
-    ref_lon = -2.13850
+    ref_lat = 46.88450 if m_id == "m2" else 46.97350
+    ref_lon = -2.13850 if m_id == "m2" else -1.31400
     m_par_deg_lat = 111320.0
     m_par_deg_lon = 111320.0 * math.cos(math.radians(ref_lat))
 
@@ -820,7 +890,9 @@ def rendu_onglet_manche(manche):
 
     with col_droite:
         st.subheader("Classement & Ratios")
-        if m_id == "m2":
+        if m_id == "m1":
+            st.caption("Échelle 1/6500 · 34 balises à 25 pts + 4 à tracer (30 pts) + liaison (30 pts)")
+        elif m_id == "m2":
             st.caption("40 balises + 2 à 30 pts + 2 à 40 pts + 2 liaisons à 20 pts")
 
         if binomes_info:
