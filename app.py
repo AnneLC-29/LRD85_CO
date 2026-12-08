@@ -71,7 +71,7 @@ st.markdown(
 )
 
 MANCHES = [
-    {"id": "m1", "num": 1, "label": "Manche 1 · 18 Oct. (RAID LANDES)", "lieu": "La Guyonnière / La Chausselière — CVO #1 by RAID LANDES"},
+    {"id": "m1", "num": 1, "label": "Manche 1 · 18 Oct. (RAID LANDES)", "lieu": "La Caffinière / Montaigu — CVO #1 by RAID LANDES"},
     {"id": "m2", "num": 2, "label": "Manche 2 · 06 Déc. (CAP À L'OUEST)", "lieu": "La Barre-de-Monts / Fromentine — CVO #2 by CAP A L'OUEST"},
     {"id": "m3", "num": 3, "label": "Manche 3 · 17 Janv. (RVP)", "lieu": "CVO #3 by RVP"},
     {"id": "m4", "num": 4, "label": "Manche 4 · 31 Janv. (RAID'YON)", "lieu": "CVO #4 by RAID'YON"},
@@ -748,13 +748,13 @@ def rendu_onglet_manche(manche):
         with dc2:
             rayon_zone_m = st.slider("Rayon regroupement zones (m)", 15, 80, 35, 5, key=f"ray_{m_id}")
 
-    # Remonté vers La Guyonnière / La Chausselière pour m1, Fromentine pour m2
+    # Redescendu autour de La Caffinière / La Chausselière pour m1, Fromentine pour m2
     if m_id == "m1":
-        ref_lat, ref_lon = 46.95450, -1.24620
+        ref_lat, ref_lon = 46.94650, -1.24450
     elif m_id == "m2":
         ref_lat, ref_lon = 46.88450, -2.13850
     else:
-        ref_lat, ref_lon = 46.95450, -1.24620
+        ref_lat, ref_lon = 46.94650, -1.24450
 
     m_par_deg_lat = 111320.0
     m_par_deg_lon = 111320.0 * math.cos(math.radians(ref_lat))
@@ -945,84 +945,4 @@ def rendu_onglet_manche(manche):
 
         with st.container(border=True):
             st.subheader("Enchaînement des balises par binôme")
-            st_balises = construire_tableau_balises(binomes_info, couleurs_par_binome)
-            if st_balises is not None:
-                st.dataframe(st_balises, width="stretch")
-            elif binomes_info:
-                st.caption("Aucune séquence de balises renseignée pour cette manche.")
-            else:
-                st.caption("Manche laissée à blanc : importez un fichier CSV/XLSX ou des traces GPX.")
-
-    with col_droite:
-        st.subheader("Classement & Ratios")
-        if m_id == "m1":
-            st.caption("Échelle 1/6500 · 34 balises à 25 pts + 4 à tracer (30 pts) + liaison (30 pts)")
-        elif m_id == "m2":
-            st.caption("40 balises + 2 à 30 pts + 2 à 40 pts + 2 liaisons à 20 pts")
-
-        if binomes_info:
-            for b in binomes_info:
-                info_gpx = gpx_par_binome.get(b["nom"])
-                coul_b = couleurs_par_binome.get(b["nom"], "#9ca3af")
-                txt_b = couleur_texte_encart(coul_b)
-
-                if info_gpx and info_gpx["km"] > 0:
-                    km = info_gpx["km"]
-                    bal_ok = b.get("balises_ok", 0) or 0
-                    ratio_bal_km = f"{bal_ok / km:.2f} bal/km" if bal_ok > 0 else "—"
-                    dist_txt = f"{km:.1f} km"
-                    statique_txt = formater_duree(info_gpx["statique_s"])
-                    vit_mvt_txt = formater_vitesse_kmh(km, info_gpx["temps_mouvement_s"])
-                    all_mvt_txt = formater_allure_min_km(km, info_gpx["temps_mouvement_s"])
-                    vit_glob_txt = formater_vitesse_kmh(km, info_gpx["duree_totale_s"])
-                    all_glob_txt = formater_allure_min_km(km, info_gpx["duree_totale_s"])
-                    top_pauses = info_gpx["pauses"][:3]
-                    pauses_txt = ", ".join(
-                        f"{formater_duree(p['duree_s'])} @ {formater_ecoule(p['ecoule_s'])}"
-                        for p in top_pauses
-                    )
-                else:
-                    ratio_bal_km = "—"
-                    dist_txt = "GPX à charger"
-                    statique_txt = "—"
-                    vit_mvt_txt = "—"
-                    all_mvt_txt = "—"
-                    vit_glob_txt = "—"
-                    all_glob_txt = "—"
-                    pauses_txt = ""
-
-                with st.container(border=True):
-                    c1, c2 = st.columns([1.55, 1.05])
-                    with c1:
-                        st.markdown(
-                            f"<div style='display:flex;align-items:center;gap:8px'>"
-                            f"<span style='display:inline-block;width:12px;height:12px;"
-                            f"border-radius:50%;background:{coul_b};border:1px solid #111827;"
-                            f"flex-shrink:0'></span>"
-                            f"<span style='font-weight:700;color:{txt_b}'>{b['nom']}</span>"
-                            f"</div>",
-                            unsafe_allow_html=True,
-                        )
-                        if b.get("classement"):
-                            st.caption(b["classement"])
-                    with c2:
-                        st.markdown(f"**{b['score']}** · `{b['temps']}`")
-                        st.caption(f"{dist_txt} · **{ratio_bal_km}**")
-                    if b.get("detail"):
-                        st.caption(b["detail"])
-                    if info_gpx:
-                        st.caption(
-                            f"Mouvement : **{vit_mvt_txt}** (**{all_mvt_txt}**) · "
-                            f"Global : {vit_glob_txt} ({all_glob_txt})"
-                        )
-                        st.caption(
-                            f"Temps statique : **{statique_txt}**"
-                            + (f" · Arrêts : {pauses_txt}" if pauses_txt else "")
-                        )
-        else:
-            st.caption("Manche laissée à blanc : importez un fichier CSV/XLSX ou des traces GPX.")
-
-onglets = st.tabs([m["label"] for m in MANCHES])
-for onglet, manche in zip(onglets, MANCHES):
-    with onglet:
-        rendu_onglet_manche(manche)
+            st_balises = construire_tableau_balises(bin
